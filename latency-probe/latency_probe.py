@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Latency probe: the same request, direct to Scaleway and through the
-ChapsVision LLM gateway, repeated on a schedule.
-Direct rails: Scaleway, Anthropic, Azure OpenAI, Google Gemini.
+"""Latency probe: the same request sent to the same model on two rails,
+repeated on a schedule. Two pair sets (--set):
+
+  gateway  direct provider API vs the ChapsVision LLM gateway (Scaleway,
+           Anthropic, Azure OpenAI, Google Gemini on the direct rail)
+  ovh      Scaleway vs OVH AI Endpoints, both direct, for the models both host
 
 Answers two questions:
   * does latency depend on the time of day (per model)?
-  * does the gateway add latency (direct vs gateway, same model, same minute)?
+  * does one rail add latency (same model, same minute)?
 
 Each round sends, for every model pair, one SHORT request (max_tokens 16) and
 one LONG request (max_tokens 400, prompt that cannot finish early) on each rail,
@@ -18,11 +21,14 @@ total time. Stdlib only.
 
   python3 latency_probe.py --rounds 48 --interval 1800 --out ../reports/latency-24h.jsonl
   python3 latency_probe.py --summary ../reports/latency-24h.jsonl
+  python3 latency_probe.py --set ovh --rounds 48 --out ../reports/latency-ovh.jsonl
+  python3 latency_probe.py --set ovh --summary ../reports/latency-ovh.jsonl
 
 Credentials come from the environment (source the repo-root .env):
 OPENAI_BASE_URL / OPENAI_API_KEY (gateway), and for the direct rails
 SCALEWAY_API_BASE_URL / SCALEWAY_API_KEY, ANTHROPIC_API_KEY,
-AZURE_OPENAI_API_KEY, GEMINI_API_KEY.
+AZURE_OPENAI_API_KEY, GEMINI_API_KEY; for --set ovh, SCALEWAY_* and
+OVH_AI_ENDPOINTS_ACCESS_TOKEN or OVH_KEY (OVH_AI_ENDPOINTS_BASE_URL optional).
 """
 import argparse
 import datetime as dt
@@ -36,17 +42,36 @@ import urllib.error
 import urllib.request
 import uuid
 
-# (label, gateway model name, direct provider, direct model id)
-# Direct providers: scaleway / anthropic / azure / gemini (see PROVIDERS).
-PAIRS = [
-    ("simple (gemma-4-26b)", "Simple", "scaleway", "gemma-4-26b-a4b-it"),
-    ("balanced (qwen3.6-35b)", "Balanced", "scaleway", "qwen3.6-35b-a3b"),
-    ("high (qwen3.5-397b)", "High", "scaleway", "qwen3.5-397b-a17b"),
-    ("deepseek-v4.1-flash", "deepseek-v4.1-flash-scaleway", "scaleway", "deepseek-v4.1-flash-1017"),
-    ("premium (sonnet-5.5)", "Premium", "anthropic", "claude-sonnet-5-5"),
-    ("gpt-5.6-luna", "gpt-5.6-luna", "azure", "gpt-5.6-luna"),
-    ("gemini-2.5-flash", "gemini-2.5-flash", "gemini", "gemini-2.5-flash"),
-]
+# Each pair: (label, [(rail name, endpoint, model id), (rail name, endpoint, model id)]).
+# The summary reports the second rail minus the first.
+# Direct endpoints: scaleway / anthropic / azure / gemini / ovh (see endpoints()).
+PAIR_SETS = {
+    "gateway": [
+        ("simple (gemma-4-26b)", [("direct", "scaleway", "gemma-4-26b-a4b-it"), ("gateway", "gateway", "Simple")]),
+        ("balanced (qwen3.6-35b)", [("direct", "scaleway", "qwen3.6-35b-a3b"), ("gateway", "gateway", "Balanced")]),
+        ("high (qwen3.5-397b)", [("direct", "scaleway", "qwen3.5-397b-a17b"), ("gateway", "gateway", "High")]),
+        ("deepseek-v4.1-flash", [("direct", "scaleway", "deepseek-v4.1-flash-1017"),
+                                 ("gateway", "gateway", "deepseek-v4.1-flash-scaleway")]),
+        ("premium (sonnet-5.5)", [("direct", "anthropic", "claude-sonnet-5-5"), ("gateway", "gateway", "Premium")]),
+        ("gpt-5.6-luna", [("direct", "azure", "gpt-5.6-luna"), ("gateway", "gateway", "gpt-5.6-luna")]),
+        ("gemini-2.5-flash", [("direct", "gemini", "gemini-2.5-flash"), ("gateway", "gateway", "gemini-2.5-flash")]),
+    ],
+    # Models hosted by both Scaleway and OVH AI Endpoints (catalogues checked 2026-11-30).
+    "ovh": [
+        ("gemma-4-26b", [("scaleway", "scaleway", "gemma-4-26b-a4b-it"), ("ovh", "ovh", "gemma-4-26b-a4b")]),
+        ("qwen3.6-35b", [("scaleway", "scaleway", "qwen3.6-35b-a3b"), ("ovh", "ovh", "qwen3.6-35b-a3b")]),
+        ("qwen3.5-397b", [("scaleway", "scaleway", "qwen3.5-397b-a17b"), ("ovh", "ovh", "Qwen3.5-397B-A17B")]),
+        ("deepseek-v4.1-flash", [("scaleway", "scaleway", "deepseek-v4.1-flash-1017"),
+                                 ("ovh", "ovh", "DeepSeek-V4.1-Flash-1017")]),
+        ("qwen3.8-27b", [("scaleway", "scaleway", "qwen3.8-27b"), ("ovh", "ovh", "Qwen3.8-27B")]),
+        ("gpt-oss-120b", [("scaleway", "scaleway", "gpt-oss-120b"), ("ovh", "ovh", "gpt-oss-120b")]),
+        ("llama-3.3-70b", [("scaleway", "scaleway", "llama-3.3-70b-instruct"),
+                           ("ovh", "ovh", "Meta-Llama-3_3-70B-Instruct")]),
+        ("mistral-small-3.2", [("scaleway", "scaleway", "mistral-small-3.2-24b-instruct-2506"),
+                               ("ovh", "ovh", "Mistral-Small-3.2-24B-Instruct-2506")]),
+    ],
+}
+PAIRS = PAIR_SETS["gateway"]
 
 SHORT = ("Reply with the single word OK.", 16)
 LONG = ("Write a detailed, numbered list of 40 practical tips for maintaining a "
@@ -74,22 +99,33 @@ CACHE_CONTROL = {"premium (sonnet-5.5)"}
 # is switched off on both rails to compare the same work.
 EXTRA = {"gemini-2.5-flash": {"reasoning_effort": "none"}}
 AZURE_BASE = "https://chapsvision-llm-gateway.cognitiveservices.azure.com/openai/v1"
+OVH_BASE = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
 
 
 def endpoints():
-    """name -> (protocol, base url, auth headers)."""
+    """name -> (protocol, base url, auth headers), for the rails whose
+    credentials are set (a pair set only needs its own)."""
     e = os.environ
-    return {
-        "gateway": ("openai", e["OPENAI_BASE_URL"].rstrip("/"),
-                    {"Authorization": "Bearer " + e["OPENAI_API_KEY"]}),
-        "scaleway": ("openai", e["SCALEWAY_API_BASE_URL"].rstrip("/"),
-                     {"Authorization": "Bearer " + e["SCALEWAY_API_KEY"]}),
-        "azure": ("azure", AZURE_BASE, {"api-key": e["AZURE_OPENAI_API_KEY"]}),
-        "gemini": ("openai", "https://generativelanguage.googleapis.com/v1beta/openai",
-                   {"Authorization": "Bearer " + e["GEMINI_API_KEY"]}),
-        "anthropic": ("anthropic", "https://api.anthropic.com/v1",
-                      {"x-api-key": e["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}),
-    }
+    eps = {}
+    if e.get("OPENAI_API_KEY") and e.get("OPENAI_BASE_URL"):
+        eps["gateway"] = ("openai", e["OPENAI_BASE_URL"].rstrip("/"),
+                          {"Authorization": "Bearer " + e["OPENAI_API_KEY"]})
+    if e.get("SCALEWAY_API_KEY") and e.get("SCALEWAY_API_BASE_URL"):
+        eps["scaleway"] = ("openai", e["SCALEWAY_API_BASE_URL"].rstrip("/"),
+                           {"Authorization": "Bearer " + e["SCALEWAY_API_KEY"]})
+    if e.get("AZURE_OPENAI_API_KEY"):
+        eps["azure"] = ("azure", AZURE_BASE, {"api-key": e["AZURE_OPENAI_API_KEY"]})
+    if e.get("GEMINI_API_KEY"):
+        eps["gemini"] = ("openai", "https://generativelanguage.googleapis.com/v1beta/openai",
+                         {"Authorization": "Bearer " + e["GEMINI_API_KEY"]})
+    if e.get("ANTHROPIC_API_KEY"):
+        eps["anthropic"] = ("anthropic", "https://api.anthropic.com/v1",
+                            {"x-api-key": e["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"})
+    ovh_key = e.get("OVH_AI_ENDPOINTS_ACCESS_TOKEN") or e.get("OVH_KEY")
+    if ovh_key:
+        eps["ovh"] = ("openai", e.get("OVH_AI_ENDPOINTS_BASE_URL", OVH_BASE).rstrip("/"),
+                      {"Authorization": "Bearer " + ovh_key})
+    return eps
 
 
 def agent_messages(proto, nonce, warm, cache_control):
@@ -191,6 +227,7 @@ def call(endpoint, model, prompt, max_tokens, extra=None, agent=None, cache_cont
     chunks = 0
     out_tok = in_tok = cached_tok = None
     tool_calls = 0
+    reasoning = 0
     max_gap = 0.0
     last = t0
 
@@ -242,13 +279,15 @@ def call(endpoint, model, prompt, max_tokens, extra=None, agent=None, cache_cont
                     for tc in delta.get("tool_calls") or []:
                         if (tc.get("function") or {}).get("name"):
                             tool_calls += 1
+                    if delta.get("reasoning_content") or delta.get("reasoning"):
+                        reasoning += 1
                     if (delta.get("content") or delta.get("reasoning_content") or delta.get("reasoning")
                             or delta.get("tool_calls")):
                         token()
         total = time.monotonic() - t0
         return {"ok": True, "ttft_s": ttft, "total_s": total, "max_gap_s": max_gap,
                 "chunks": chunks, "out_tok": out_tok, "in_tok": in_tok, "cached_tok": cached_tok,
-                "tool_calls": tool_calls, "server_ms": server_ms}
+                "tool_calls": tool_calls, "reasoning_chunks": reasoning, "server_ms": server_ms}
     except urllib.error.HTTPError as e:
         return {"ok": False, "total_s": time.monotonic() - t0,
                 "error": f"HTTP {e.code}: {e.read()[:300].decode('utf-8', 'replace')}"}
@@ -259,11 +298,11 @@ def call(endpoint, model, prompt, max_tokens, extra=None, agent=None, cache_cont
 def one_round(rnd, out):
     eps = endpoints()
     jobs = []
-    for label, gw_model, provider, direct_model in PAIRS:
+    for label, rails in PAIRS:
         for kind, (prompt, mt) in (("short", SHORT), ("long", LONG),
                                    ("agent_cold", (None, None)), ("agent_warm", (None, None))):
-            jobs.append((label, "gateway", "gateway", gw_model, kind, prompt, mt))
-            jobs.append((label, "direct", provider, direct_model, kind, prompt, mt))
+            for rail, ep, model in rails:
+                jobs.append((label, rail, ep, model, kind, prompt, mt))
     random.shuffle(jobs)
     for label, rail, ep, model, kind, prompt, mt in jobs:
         started = dt.datetime.now().astimezone()
@@ -276,6 +315,9 @@ def one_round(rnd, out):
 
 
 def run(args):
+    missing = sorted({ep for _, rails in PAIRS for _, ep, _ in rails} - set(endpoints()))
+    if missing:
+        sys.exit("missing credentials for: " + ", ".join(missing))
     with open(args.out, "a") as out:
         for rnd in range(args.start_round, args.rounds + 1):
             t0 = time.monotonic()
@@ -303,20 +345,32 @@ def summary(path):
         print(f"{pair:24} {kind:5} {rail:7} n={len(v):3} med={st.median(v):6.2f} "
               f"mean={st.mean(v):6.2f} p90={pct(v, .9):6.2f} max={max(v):6.2f}  "
               f"ttft med={st.median(t) if t else float('nan'):5.2f}")
-    print("\n== Gateway minus direct, paired by round (median of differences, seconds) ==")
-    for pair, *_ in PAIRS:
+    first, second = PAIRS[0][1][0][0], PAIRS[0][1][1][0]
+    print(f"\n== {second} minus {first}, paired by round (median of differences, seconds) ==")
+    for pair, rails in PAIRS:
+        first, second = rails[0][0], rails[1][0]
         for kind in ("short", "long", "agent_cold", "agent_warm"):
             diffs = []
             for rnd in sorted({r["round"] for r in ok}):
-                g = [r["total_s"] for r in ok if r["round"] == rnd and r["pair"] == pair and r["kind"] == kind and r["rail"] == "gateway"]
-                d = [r["total_s"] for r in ok if r["round"] == rnd and r["pair"] == pair and r["kind"] == kind and r["rail"] == "direct"]
+                g = [r["total_s"] for r in ok if r["round"] == rnd and r["pair"] == pair and r["kind"] == kind and r["rail"] == second]
+                d = [r["total_s"] for r in ok if r["round"] == rnd and r["pair"] == pair and r["kind"] == kind and r["rail"] == first]
                 if g and d:
                     diffs.append(g[0] - d[0])
             if diffs:
                 print(f"{pair:24} {kind:5} n={len(diffs):3} median diff={st.median(diffs):+6.2f}s "
-                      f"gateway slower in {sum(x > 0 for x in diffs)}/{len(diffs)} rounds")
+                      f"{second} slower in {sum(x > 0 for x in diffs)}/{len(diffs)} rounds")
     hours = sorted({r["at"][11:13] for r in ok})
     for kind, field in (("long", "total_s"), ("agent_cold", "ttft_s"), ("agent_cold", "total_s")):
+        for rail in sorted({r["rail"] for r in ok}):
+            print(f"\n== {kind} {field} by hour, rail {rail} (median s) ==")
+            print(f"{'':24} " + " ".join(f"{h:>5}" for h in hours))
+            for pair, *_ in PAIRS:
+                row = []
+                for h in hours:
+                    v = [r[field] for r in ok if r["pair"] == pair and r["kind"] == kind and r["rail"] == rail
+                         and r["at"][11:13] == h and r.get(field) is not None]
+                    row.append(f"{st.median(v):5.1f}" if v else "    -")
+                print(f"{pair:24} " + " ".join(row))
         print(f"\n== {kind} {field} by hour (median s, both rails) ==")
         print(f"{'':24} " + " ".join(f"{h:>5}" for h in hours))
         for pair, *_ in PAIRS:
@@ -327,8 +381,8 @@ def summary(path):
                 row.append(f"{st.median(v):5.1f}" if v else "    -")
             print(f"{pair:24} " + " ".join(row))
     print("\n== Prompt cache on agent_warm (median cached/input tokens) ==")
-    for pair, *_ in PAIRS:
-        for rail in ("direct", "gateway"):
+    for pair, rails in PAIRS:
+        for rail in [r[0] for r in rails]:
             v = [(r.get("cached_tok") or 0) / r["in_tok"] for r in ok if r["pair"] == pair
                  and r["kind"] == "agent_warm" and r["rail"] == rail and r.get("in_tok")]
             if v:
@@ -341,7 +395,10 @@ def main():
     ap.add_argument("--start-round", type=int, default=1, help="resume numbering (append to --out)")
     ap.add_argument("--out", default="latency.jsonl")
     ap.add_argument("--summary", metavar="JSONL")
+    ap.add_argument("--set", default="gateway", choices=sorted(PAIR_SETS), help="pair set")
     a = ap.parse_args()
+    global PAIRS
+    PAIRS = PAIR_SETS[a.set]
     if a.summary:
         summary(a.summary)
     else:
