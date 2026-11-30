@@ -1,0 +1,3449 @@
+[
+ {
+  "name": "list_repositorys",
+  "description": "List the repositorys of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_repository",
+  "description": "Fetch one repository of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "create_repository",
+  "description": "Create a new repository in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_repository",
+  "description": "Modify an existing repository of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "list_issues",
+  "description": "List the issues of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_issue",
+  "description": "Fetch one issue of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "create_issue",
+  "description": "Create a new issue in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_issue",
+  "description": "Modify an existing issue of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "list_pull_requests",
+  "description": "List the pull requests of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_pull_request",
+  "description": "Fetch one pull request of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "create_pull_request",
+  "description": "Create a new pull request in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_pull_request",
+  "description": "Modify an existing pull request of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "list_branchs",
+  "description": "List the branchs of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_branch",
+  "description": "Fetch one branch of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "create_branch",
+  "description": "Create a new branch in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_branch",
+  "description": "Modify an existing branch of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "list_commits",
+  "description": "List the commits of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_commit",
+  "description": "Fetch one commit of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "sha": {
+     "type": "string",
+     "description": "Full or abbreviated commit SHA (at least 7 characters)."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "sha"
+   ]
+  }
+ },
+ {
+  "name": "create_commit",
+  "description": "Create a new commit in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_commit",
+  "description": "Modify an existing commit of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "sha": {
+     "type": "string",
+     "description": "Full or abbreviated commit SHA (at least 7 characters)."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "sha"
+   ]
+  }
+ },
+ {
+  "name": "list_releases",
+  "description": "List the releases of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_release",
+  "description": "Fetch one release of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "tag": {
+     "type": "string",
+     "description": "Git tag name the release is attached to."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "tag"
+   ]
+  }
+ },
+ {
+  "name": "create_release",
+  "description": "Create a new release in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_release",
+  "description": "Modify an existing release of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "tag": {
+     "type": "string",
+     "description": "Git tag name the release is attached to."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "tag"
+   ]
+  }
+ },
+ {
+  "name": "list_workflow_runs",
+  "description": "List the workflow runs of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_workflow_run",
+  "description": "Fetch one workflow run of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "run_id": {
+     "type": "integer",
+     "description": "Identifier of the workflow run, as returned by the list call."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "run_id"
+   ]
+  }
+ },
+ {
+  "name": "create_workflow_run",
+  "description": "Create a new workflow run in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_workflow_run",
+  "description": "Modify an existing workflow run of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "run_id": {
+     "type": "integer",
+     "description": "Identifier of the workflow run, as returned by the list call."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "run_id"
+   ]
+  }
+ },
+ {
+  "name": "list_milestones",
+  "description": "List the milestones of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_milestone",
+  "description": "Fetch one milestone of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "create_milestone",
+  "description": "Create a new milestone in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_milestone",
+  "description": "Modify an existing milestone of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "list_labels",
+  "description": "List the labels of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_label",
+  "description": "Fetch one label of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "create_label",
+  "description": "Create a new label in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_label",
+  "description": "Modify an existing label of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "list_teams",
+  "description": "List the teams of the given organization. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "org"
+   ]
+  }
+ },
+ {
+  "name": "get_team",
+  "description": "Fetch one team of the given organization. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "slug": {
+     "type": "string",
+     "description": "URL slug of the team."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "org",
+    "slug"
+   ]
+  }
+ },
+ {
+  "name": "create_team",
+  "description": "Create a new team in the given organization. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "org",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_team",
+  "description": "Modify an existing team of the given organization. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "slug": {
+     "type": "string",
+     "description": "URL slug of the team."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "org",
+    "slug"
+   ]
+  }
+ },
+ {
+  "name": "list_webhooks",
+  "description": "List the webhooks of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_webhook",
+  "description": "Fetch one webhook of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "hook_id": {
+     "type": "integer",
+     "description": "Numeric identifier of the webhook."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "hook_id"
+   ]
+  }
+ },
+ {
+  "name": "create_webhook",
+  "description": "Create a new webhook in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_webhook",
+  "description": "Modify an existing webhook of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "hook_id": {
+     "type": "integer",
+     "description": "Numeric identifier of the webhook."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "hook_id"
+   ]
+  }
+ },
+ {
+  "name": "list_gists",
+  "description": "List the gists of the platform. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_gist",
+  "description": "Fetch one gist of the platform. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "gist_id": {
+     "type": "string",
+     "description": "Hexadecimal identifier of the gist."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "gist_id"
+   ]
+  }
+ },
+ {
+  "name": "create_gist",
+  "description": "Create a new gist in the platform. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_gist",
+  "description": "Modify an existing gist of the platform. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "gist_id": {
+     "type": "string",
+     "description": "Hexadecimal identifier of the gist."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "gist_id"
+   ]
+  }
+ },
+ {
+  "name": "list_packages",
+  "description": "List the packages of the given organization. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "org"
+   ]
+  }
+ },
+ {
+  "name": "get_package",
+  "description": "Fetch one package of the given organization. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "org",
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "create_package",
+  "description": "Create a new package in the given organization. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "org",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_package",
+  "description": "Modify an existing package of the given organization. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "org",
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "list_deployments",
+  "description": "List the deployments of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_deployment",
+  "description": "Fetch one deployment of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "environment": {
+     "type": "string",
+     "description": "Deployment environment name such as production or staging."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "environment"
+   ]
+  }
+ },
+ {
+  "name": "create_deployment",
+  "description": "Create a new deployment in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_deployment",
+  "description": "Modify an existing deployment of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "environment": {
+     "type": "string",
+     "description": "Deployment environment name such as production or staging."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "environment"
+   ]
+  }
+ },
+ {
+  "name": "list_check_runs",
+  "description": "List the check runs of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_check_run",
+  "description": "Fetch one check run of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "check_id": {
+     "type": "integer",
+     "description": "Identifier of the check run."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "check_id"
+   ]
+  }
+ },
+ {
+  "name": "create_check_run",
+  "description": "Create a new check run in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_check_run",
+  "description": "Modify an existing check run of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "check_id": {
+     "type": "integer",
+     "description": "Identifier of the check run."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "check_id"
+   ]
+  }
+ },
+ {
+  "name": "list_project_boards",
+  "description": "List the project boards of the given organization. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "org"
+   ]
+  }
+ },
+ {
+  "name": "get_project_board",
+  "description": "Fetch one project board of the given organization. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "org",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "create_project_board",
+  "description": "Create a new project board in the given organization. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "org",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_project_board",
+  "description": "Modify an existing project board of the given organization. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "org",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "list_discussions",
+  "description": "List the discussions of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_discussion",
+  "description": "Fetch one discussion of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "create_discussion",
+  "description": "Create a new discussion in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_discussion",
+  "description": "Modify an existing discussion of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number"
+   ]
+  }
+ },
+ {
+  "name": "list_secret_scanning_alerts",
+  "description": "List the secret scanning alerts of the given repository. Returns JSON. Results are paginated; use page and per_page to walk through them. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number of the results, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Number of results per page, between 1 and 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Field used to order the results: created, updated or name."
+    },
+    "direction": {
+     "type": "string",
+     "description": "Sort direction: asc or desc."
+    },
+    "state": {
+     "type": "string",
+     "description": "Only return items in this state: open, closed or all."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ },
+ {
+  "name": "get_secret_scanning_alert",
+  "description": "Fetch one secret scanning alert of the given repository. Returns JSON. Fails with a not-found error when the item does not exist or is not visible to the token. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "alert_number": {
+     "type": "integer",
+     "description": "Number of the alert within the repository."
+    },
+    "include_details": {
+     "type": "boolean",
+     "description": "Also return nested details such as authors, timestamps and links."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "alert_number"
+   ]
+  }
+ },
+ {
+  "name": "create_secret_scanning_alert",
+  "description": "Create a new secret scanning alert in the given repository. Returns JSON. Requires write access. Returns the created item including its identifier and URL. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "title": {
+     "type": "string",
+     "description": "Short title shown in lists and notifications."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown description of the item."
+    },
+    "assignees": {
+     "type": "array",
+     "description": "Logins of the users to assign.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "labels": {
+     "type": "array",
+     "description": "Names of labels to attach.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "draft": {
+     "type": "boolean",
+     "description": "Create the item as a draft."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "title"
+   ]
+  }
+ },
+ {
+  "name": "update_secret_scanning_alert",
+  "description": "Modify an existing secret scanning alert of the given repository. Returns JSON. Only the fields you pass are changed. Requires write access. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "alert_number": {
+     "type": "integer",
+     "description": "Number of the alert within the repository."
+    },
+    "title": {
+     "type": "string",
+     "description": "New title, leave empty to keep the current one."
+    },
+    "body": {
+     "type": "string",
+     "description": "New Markdown body."
+    },
+    "state": {
+     "type": "string",
+     "description": "New state: open or closed."
+    },
+    "labels": {
+     "type": "array",
+     "description": "Replacement list of label names.",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "alert_number"
+   ]
+  }
+ },
+ {
+  "name": "search_repositorys",
+  "description": "Search repositorys across the platform. Returns JSON. Supports the same qualifier syntax as the web search box; results are ranked by relevance unless sorted. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "Search expression using the usual qualifiers, for example author:alice is:open."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Results per page, up to 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Sort field."
+    },
+    "order": {
+     "type": "string",
+     "description": "asc or desc."
+    }
+   },
+   "required": [
+    "query"
+   ]
+  }
+ },
+ {
+  "name": "search_issues",
+  "description": "Search issues across the platform. Returns JSON. Supports the same qualifier syntax as the web search box; results are ranked by relevance unless sorted. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "Search expression using the usual qualifiers, for example author:alice is:open."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Results per page, up to 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Sort field."
+    },
+    "order": {
+     "type": "string",
+     "description": "asc or desc."
+    }
+   },
+   "required": [
+    "query"
+   ]
+  }
+ },
+ {
+  "name": "search_pull_requests",
+  "description": "Search pull requests across the platform. Returns JSON. Supports the same qualifier syntax as the web search box; results are ranked by relevance unless sorted. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "Search expression using the usual qualifiers, for example author:alice is:open."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Results per page, up to 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Sort field."
+    },
+    "order": {
+     "type": "string",
+     "description": "asc or desc."
+    }
+   },
+   "required": [
+    "query"
+   ]
+  }
+ },
+ {
+  "name": "search_commits",
+  "description": "Search commits across the platform. Returns JSON. Supports the same qualifier syntax as the web search box; results are ranked by relevance unless sorted. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "Search expression using the usual qualifiers, for example author:alice is:open."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Results per page, up to 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Sort field."
+    },
+    "order": {
+     "type": "string",
+     "description": "asc or desc."
+    }
+   },
+   "required": [
+    "query"
+   ]
+  }
+ },
+ {
+  "name": "search_discussions",
+  "description": "Search discussions across the platform. Returns JSON. Supports the same qualifier syntax as the web search box; results are ranked by relevance unless sorted. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "Search expression using the usual qualifiers, for example author:alice is:open."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Page number, starting at 1."
+    },
+    "per_page": {
+     "type": "integer",
+     "description": "Results per page, up to 100."
+    },
+    "sort": {
+     "type": "string",
+     "description": "Sort field."
+    },
+    "order": {
+     "type": "string",
+     "description": "asc or desc."
+    }
+   },
+   "required": [
+    "query"
+   ]
+  }
+ },
+ {
+  "name": "delete_branch",
+  "description": "Permanently delete a branch of the given repository. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "name",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_label",
+  "description": "Permanently delete a label of the given repository. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "name",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_webhook",
+  "description": "Permanently delete a webhook of the given repository. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "hook_id": {
+     "type": "integer",
+     "description": "Numeric identifier of the webhook."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "hook_id",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_release",
+  "description": "Permanently delete a release of the given repository. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "tag": {
+     "type": "string",
+     "description": "Git tag name the release is attached to."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "tag",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_milestone",
+  "description": "Permanently delete a milestone of the given repository. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_gist",
+  "description": "Permanently delete a gist of the platform. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "gist_id": {
+     "type": "string",
+     "description": "Hexadecimal identifier of the gist."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "gist_id",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_package",
+  "description": "Permanently delete a package of the given organization. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "org": {
+     "type": "string",
+     "description": "Organization login."
+    },
+    "name": {
+     "type": "string",
+     "description": "Exact name of the item, case sensitive."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "org",
+    "name",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "delete_discussion",
+  "description": "Permanently delete a discussion of the given repository. Returns JSON. Requires admin access and an explicit confirmation flag. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "confirm": {
+     "type": "boolean",
+     "description": "Must be true: the deletion cannot be undone."
+    },
+    "reason": {
+     "type": "string",
+     "description": "Free text recorded in the audit log."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number",
+    "confirm"
+   ]
+  }
+ },
+ {
+  "name": "comment_on_issue",
+  "description": "Add a comment to a issue of the given repository. Returns JSON. Requires write access; mentions in the body notify the mentioned users. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown text of the comment."
+    },
+    "reply_to": {
+     "type": "integer",
+     "description": "Identifier of the comment to reply to, if any."
+    },
+    "notify": {
+     "type": "boolean",
+     "description": "Send notifications to subscribers."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number",
+    "body"
+   ]
+  }
+ },
+ {
+  "name": "comment_on_pull_request",
+  "description": "Add a comment to a pull request of the given repository. Returns JSON. Requires write access; mentions in the body notify the mentioned users. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown text of the comment."
+    },
+    "reply_to": {
+     "type": "integer",
+     "description": "Identifier of the comment to reply to, if any."
+    },
+    "notify": {
+     "type": "boolean",
+     "description": "Send notifications to subscribers."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number",
+    "body"
+   ]
+  }
+ },
+ {
+  "name": "comment_on_discussion",
+  "description": "Add a comment to a discussion of the given repository. Returns JSON. Requires write access; mentions in the body notify the mentioned users. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "number": {
+     "type": "integer",
+     "description": "Numeric identifier shown in the web interface."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown text of the comment."
+    },
+    "reply_to": {
+     "type": "integer",
+     "description": "Identifier of the comment to reply to, if any."
+    },
+    "notify": {
+     "type": "boolean",
+     "description": "Send notifications to subscribers."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "number",
+    "body"
+   ]
+  }
+ },
+ {
+  "name": "comment_on_commit",
+  "description": "Add a comment to a commit of the given repository. Returns JSON. Requires write access; mentions in the body notify the mentioned users. Rate limited: when the platform answers 429, wait for the delay in the Retry-After header before calling again. Identifiers are stable and can be cached for the whole session; timestamps are UTC in ISO 8601 form.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "sha": {
+     "type": "string",
+     "description": "Full or abbreviated commit SHA (at least 7 characters)."
+    },
+    "body": {
+     "type": "string",
+     "description": "Markdown text of the comment."
+    },
+    "reply_to": {
+     "type": "integer",
+     "description": "Identifier of the comment to reply to, if any."
+    },
+    "notify": {
+     "type": "boolean",
+     "description": "Send notifications to subscribers."
+    }
+   },
+   "required": [
+    "owner",
+    "repo",
+    "sha",
+    "body"
+   ]
+  }
+ },
+ {
+  "name": "get_repository_audit_code",
+  "description": "Return the compliance audit code issued for a repository by the platform's governance service. The code is attached to the repository record and cannot be derived from other data. Requires read access to the repository.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Account name of the repository owner (user or organization)."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name, without the owner prefix."
+    },
+    "format": {
+     "type": "string",
+     "description": "Output format: plain or json."
+    }
+   },
+   "required": [
+    "owner",
+    "repo"
+   ]
+  }
+ }
+]
