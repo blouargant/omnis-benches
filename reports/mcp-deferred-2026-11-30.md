@@ -33,13 +33,13 @@ table via `mcp-deferred/summarize.py`.
 | arm | runs | correct | tool_search calls | audit tool called | wall (median) | prompt tok (median) | cost (median) |
 |---|---|---|---|---|---|---|---|
 | balanced, before | 3 | 3/3 | 0 | 3/3 | 8 s | 67 987 | $0.0181 |
-| balanced, after | 5 | 5/5 | 1,3,1,1,2 | 5/5 | 6 s | 39 968 | $0.0103 |
+| balanced, after | 5 | 5/5 | 1,3,1,1,2 | 5/5 | 6 s | 39 968 | $0.0109 |
 | premium, before | 3 | 3/3 | 0 | 3/3 | 7 s | 94 145 | $0.0237 (one $0.1114: cold cache) |
 | premium, after | 5 | 5/5 | 3,3,3,3,3 | 5/5 | 10 s | 88 967 | $0.0399 (one $0.1456) |
 
 - The tool was found through `tool_search` and called in 10/10 scored runs; no wrong or
   absent call, no wrong answer.
-- Balanced: −41 % prompt tokens, −43 % cost, even though it needs 1–3 searches.
+- Balanced: −41 % prompt tokens, −40 % cost, even though it needs 1–3 searches.
 - Premium: prompt tokens −6 % only and cost higher than before (+68 % median):
   it always makes 3 `tool_search` calls (each extra model call re-sends the whole
   context), so on a one-question turn the saved 24k per call is mostly spent on the
