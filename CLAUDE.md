@@ -43,6 +43,7 @@ Keep the "Gotchas" section current — it encodes hard-won facts.
 | `harbor/` | **Harbor** adapter: omnis as a coding *harness* on Terminal-Bench 2.1 + DeepSWE v1.1, Harness Leaderboard method (pinned task commits + subsets, one model for every agent, k attempts). Variants `full` (shipped Coding squad) / `lean` (`coder` alone, `fs`+`tests`). | `run.sh` |
 | `gepa/` | **Prompt evolution** with GEPA: evolves an agent's instruction / `turn_reminder` / skills against the scripted squad-bench suites, guarded (protected rules, no scenario names, length cap), then decides on held-out tasks on every model and writes a report + a patch to apply by hand. | `optimize.py` |
 | `session-study/` | **One-off study**: scenarios built from real sessions that went wrong (signals + LLM judge, confirmed by a person, rewritten without session text), replayed through `bench.py`, with a verdict from a rule fixed in advance. `out/` holds session text, never committed. | `study.py` |
+| `mcp-deferred/` | **Fixture** for the deferred-MCP-tools measurement: a 90-tool fake stdio MCP server (Go, built offline), an overlay mounting it on the System leader, and a run summariser; used with `prompt-size/` and `squad-bench/tasks-mcp-deferred.json`. | `make_overlay.sh` |
 
 `model-probe` tests a *raw endpoint*; `squad-bench` tests *squad behaviour* once
 that endpoint is wired into omnis. Sister tools.

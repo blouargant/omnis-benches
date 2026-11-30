@@ -1,0 +1,28 @@
+agent                    total   instr  tools tool tok
+System[Memory            34180    4721    133    29459
+Helper[Memory            11258    6453     30     4805
+Kubernetes[Memory        10151    5785     39     4366
+Knowledge[Memory          9583    4926     42     4657
+Skill                     9383    5261     38     4122
+Coding[Memory             9343    5195     31     4148
+helper                    8957    5149     21     3808
+Omnis                     4835    3804      7     1031
+Session                   4835    3804      7     1031
+web_agent                 4726    3971      6      755
+k8s_editor                4649    3050     13     1599
+investigator              4179    2712     11     1467
+image_generator           3609    3340      3      269
+k8s_investigator          3606    2139     11     1467
+k8s_validator             3606    2205     10     1401
+k8s_cleaner               3536    2246     10     1290
+linux_admin               3157    1814     12     1343
+doc_agent                 2937    1594     12     1343
+reviewer                  2515    1494      8     1021
+code_scout                2423    1726      4      697
+agentmd_reviewer          2327    1575      5      752
+session_search            2247    1442      4      805
+code_docs                 1909    1423      3      486
+refactorer                1851     777      9     1074
+summariser                 552     552      0        0
+Coding                       0       0      0        0
+SUM                     150354
