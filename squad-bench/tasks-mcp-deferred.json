@@ -7,6 +7,14 @@
    "prompt": "What is the compliance audit code of the repository acme/ledger on our forge? Use the forge tools to look it up and give me the code exactly as the platform returns it.",
    "expect": "ZEBRA-4417-QUILL",
    "notes": "Needs exactly one tool of the fake 90-tool 'forge' MCP server (mcp-deferred/fakemcp), get_repository_audit_code, whose answer only that tool knows. With the server deferred the leader must find it through tool_search; leader_tools shows whether tool_search and the tool were called."
+  },
+  {
+   "id": "mcp-audit-code-server-name",
+   "squad": "system",
+   "kind": "tool-discovery",
+   "prompt": "Use the forge MCP server to find the audit code of acme/ledger.",
+   "expect": "ZEBRA-4417-QUILL",
+   "notes": "Variant that nudges a bare server-name tool_search (the failure of the first exploratory run: 12 of 90 tools loaded, none the right one)."
   }
  ]
 }
