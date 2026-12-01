@@ -285,6 +285,8 @@ def call(endpoint, model, prompt, max_tokens, extra=None, agent=None, cache_cont
                             or delta.get("tool_calls")):
                         token()
         total = time.monotonic() - t0
+        if chunks == 0:  # the stream ended with no content: a failure, not a fast answer
+            return {"ok": False, "total_s": total, "error": "empty stream (no content chunk)"}
         return {"ok": True, "ttft_s": ttft, "total_s": total, "max_gap_s": max_gap,
                 "chunks": chunks, "out_tok": out_tok, "in_tok": in_tok, "cached_tok": cached_tok,
                 "tool_calls": tool_calls, "reasoning_chunks": reasoning, "server_ms": server_ms}
@@ -334,6 +336,9 @@ def pct(v, p):
 
 def summary(path):
     recs = [json.loads(l) for l in open(path)]
+    for r in recs:  # rows written before empty streams were counted as failures
+        if r["ok"] and not r.get("chunks"):
+            r["ok"], r["error"] = False, "empty stream (no content chunk)"
     ok = [r for r in recs if r["ok"]]
     print(f"{len(recs)} requests, {len(recs) - len(ok)} failed, "
           f"{recs[0]['at']} .. {recs[-1]['at']}\n")
