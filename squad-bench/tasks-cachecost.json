@@ -1,0 +1,47 @@
+{
+  "_comment": "Cache cost: the same tasks on DeepSeek v4.1 Flash called directly at Scaleway (prompt cache billed at a discount) and at OVH (no cache). Coding tasks run in a fresh copy of fixtures/cron (robfig/cron v3.0.1, MIT) passed with --cwd by run-cachecost.sh; check them with `go test ./...` in that copy. Web tasks reuse tasks-modelcost.json / tasks-web.json prompts.",
+  "tasks": [
+    {
+      "id": "code-weekdays",
+      "squad": "coding",
+      "kind": "code",
+      "prompt": "Add a predefined schedule descriptor `@weekdays` to this cron library: it fires at midnight Monday to Friday (like @daily, but not on Saturday and Sunday). Wire it where the other descriptors (@daily, @weekly, ...) are parsed, document it in doc.go next to them, add a test in parser_test.go, and make `go test ./...` pass. Do not ask me anything; report what you changed."
+    },
+    {
+      "id": "code-entrycount",
+      "squad": "coding",
+      "kind": "code",
+      "prompt": "Add a method `func (c *Cron) EntryCount() int` returning the number of scheduled entries. It must be safe to call while the cron is running, like Entries() is. Add tests covering a stopped cron and a running one, and make `go test ./...` pass. Do not ask me anything; report what you changed."
+    },
+    {
+      "id": "code-specstring",
+      "squad": "coding",
+      "kind": "code",
+      "prompt": "Give SpecSchedule a `String() string` method that renders it back as a standard 6-field cron expression (seconds minutes hours dom month dow), using `*` for a field that matches every value, a comma list otherwise (e.g. `0 30 9 * * 1,2,3,4,5`). Use the bit fields the parser already fills. Add table tests in spec_test.go that parse an expression and check String(), and make `go test ./...` pass. Do not ask me anything; report what you changed."
+    },
+    {
+      "id": "web-kserve",
+      "squad": "knowledge",
+      "kind": "web",
+      "prompt": "How does kserve + vLLM works ? how multiple GPUs are handled ? what kind of parallelism is supported ?"
+    },
+    {
+      "id": "web-moe",
+      "squad": "knowledge",
+      "kind": "web",
+      "prompt": "Comment le MOE Routing fonctionne avec plusieurs GPUs ?"
+    },
+    {
+      "id": "web-lmcache",
+      "squad": "knowledge",
+      "kind": "web",
+      "prompt": "Is it interesting to use LLM Cache with vLLM for a Quantized Qwen3.6 27B GPTQ Pro model that runs on 2 GPUs with tensor parallelism ? What gains can I expect ?"
+    },
+    {
+      "id": "web-ct",
+      "squad": "knowledge",
+      "kind": "web",
+      "prompt": "En France, quelle est la durée de validité d'un contrôle technique automobile pour une voiture particulière de plus de 4 ans ? Cite ta source."
+    }
+  ]
+}

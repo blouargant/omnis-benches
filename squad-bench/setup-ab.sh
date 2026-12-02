@@ -10,7 +10,10 @@
 #      keeps the shipped model tiers = production; "ref:<name>" forces that
 #      catalogue model, with its own prices, onto every agent), OVERLAY (a squad-shape
 #      overlay dir from shape_overlay.py, copied into the arm's user layer),
-#      IN/OUT/CACHE prices ($/M), OMNIS_SRC (default ../../omnis).
+#      IN/OUT/CACHE prices ($/M), OMNIS_SRC (default ../../omnis),
+#      PROVIDER_URL + PROVIDER_KEY_ENV (call that OpenAI-compatible endpoint
+#      directly instead of the gateway; PROVIDER_KEY_ENV names the env var that
+#      holds the key and must be exported), TURN_MAX_TOKENS (default 0 = none).
 # Then: bench.py --server http://127.0.0.1:<port> --token bench --tasks tasks-prompt-ab.json --suite
 set -euo pipefail
 WORK=${1:?workdir}; LABEL=${2:?label}; REF=${3:?ref|worktree|stop}
@@ -40,17 +43,25 @@ sys=$arm/sys; home=$arm/home
 rm -rf "$sys" "$home"; mkdir -p "$sys" "$home"
 cp -r "$arm/src/config/"* "$sys/"; cp -r "$arm/src/registry" "$sys/"
 [[ -d $arm/src/softskills ]] && cp -r "$arm/src/softskills" "$sys/"   # gone from omnis after 240711f
-python3 - "$sys" "$MODEL" "${IN:-0.63}" "${OUT:-1.89}" "${CACHE:-0.126}" <<'PY'
+python3 - "$sys" "$MODEL" "${IN:-0.63}" "${OUT:-1.89}" "${CACHE:-0.126}" "${PROVIDER_URL:-}" "${PROVIDER_KEY_ENV:-}" <<'PY'
 import json, sys
-d, model, i, o, c = sys.argv[1], sys.argv[2], *map(float, sys.argv[3:])
+d, model = sys.argv[1], sys.argv[2]
+i, o, c = map(float, sys.argv[3:6])
+purl, pkey = sys.argv[6], sys.argv[7]
 m = json.load(open(f"{d}/models.json"))
 if model == "tiered":
     m["override_model_enabled"], m["embed_model_ref"] = False, ""
 elif model.startswith("ref:"):   # force one CATALOGUE model (its own prices) onto the fleet
     m["override_model_ref"], m["override_model_enabled"], m["embed_model_ref"] = model[4:], True, ""
 else:
-    m["models"]["abmodel"] = {"provider_ref": "openai-compat", "model": model, "context_length": 229376,
+    pref = "openai-compat"
+    if purl:   # direct call to the provider, no gateway
+        m.setdefault("providers", {})["abdirect"] = {"kind": "openai_compat", "base_url": purl, "api_key": pkey}
+        pref = "abdirect"
+    m["models"]["abmodel"] = {"provider_ref": pref, "model": model, "context_length": 229376,
         "input_token_price_per_million": i, "output_token_price_per_million": o, "cached_input_token_price_per_million": c}
+    if purl:   # vLLM caches prefixes on its own; no Anthropic-style breakpoints
+        m["models"]["abmodel"]["prompt_cache"] = False
     m["override_model_ref"], m["override_model_enabled"], m["embed_model_ref"] = "abmodel", True, ""
 json.dump(m, open(f"{d}/models.json", "w"), indent=1)
 a = json.load(open(f"{d}/agents.json")); a["serper_key"] = "SERPER_KEY"
@@ -60,7 +71,7 @@ echo '{"permissions":{"defaultMode":"bypassPermissions","allow":[],"ask":[],"den
 [[ -n ${OVERLAY:-} ]] && cp -r "$OVERLAY"/. "$home/"
 [[ -f $arm/pid ]] && kill "$(cat "$arm/pid")" 2>/dev/null && sleep 1 || true
 env -u OMNIS_CONFIG_PATH OMNIS_HOME=$home HOME=$home OMNIS_SERVER_ADDR=127.0.0.1:$PORT OMNIS_SERVER_TOKEN=bench \
-  OMNIS_UPDATE_CHECK=false OMNIS_NON_INTERACTIVE=1 OMNIS_TURN_MAX_TOKENS=0 OMNIS_TURN_MAX_TOOL_CALLS=0 \
+  OMNIS_UPDATE_CHECK=false OMNIS_NON_INTERACTIVE=1 OMNIS_TURN_MAX_TOKENS=${TURN_MAX_TOKENS:-0} OMNIS_TURN_MAX_TOOL_CALLS=0 \
   OMNIS_CONFIG_DIRS=$home:$sys OMNIS_SYSTEM_CONFIG_DIR=$sys OMNIS_AGENTSKILLS_DIR= OMNIS_CURATOR_ENABLED=false \
   nohup "$arm/src/bin/omnis-server" --no-browser > "$arm/server.log" 2>&1 &
 echo $! > "$arm/pid"

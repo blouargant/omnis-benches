@@ -1,0 +1,12 @@
+scaleway code-weekdays    rep0 0.128 EUR  prompt=396745 cached=257408 (65%) wall=323s tests=True  total=0.13
+ovh      code-weekdays    rep0 0.159 EUR  prompt=554682 cached=0 (0%) wall=181s tests=True  total=0.29
+scaleway code-entrycount  rep0 0.087 EUR  prompt=264415 cached=167936 (64%) wall=209s tests=True  total=0.37
+ovh      code-entrycount  rep0 0.086 EUR  prompt=299405 cached=0 (0%) wall=161s tests=True  total=0.46
+scaleway code-specstring  rep0 0.108 EUR  prompt=287486 cached=167424 (58%) wall=277s tests=True  total=0.57
+ovh      code-specstring  rep0 0.107 EUR  prompt=342351 cached=0 (0%) wall=237s tests=True  total=0.68
+ovh      code-weekdays    rep1 0.100 EUR  prompt=344384 cached=0 (0%) wall=143s tests=True  total=0.78
+scaleway code-weekdays    rep1 0.161 EUR  prompt=354170 cached=140096 (40%) wall=318s tests=True  total=0.94
+ovh      code-entrycount  rep1 0.091 EUR  prompt=309234 cached=0 (0%) wall=173s tests=True  total=1.03
+scaleway code-entrycount  rep1 0.141 EUR  prompt=568948 cached=447232 (79%) wall=520s tests=True  total=1.17
+ovh      code-specstring  rep1 0.169 EUR  prompt=562417 cached=0 (0%) wall=278s tests=True  total=1.34
+scaleway code-specstring  rep1 0.137 EUR  prompt=326057 cached=173376 (53%) wall=410s tests=True  total=1.47
