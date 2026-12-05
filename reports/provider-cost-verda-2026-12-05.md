@@ -109,6 +109,48 @@ L'ordre est le même qu'à la première notation, sur 4 bras.
 
 **Conclusion.** Faire tourner les sous-agents sur DeepSeek ne réduit le coût que si les leaders délèguent. Sur ce banc, ils ne le font quasiment pas : la facture dépend du modèle du leader. Pour mesurer le gain d'un tel mélange, il faut des tâches qui forcent la délégation (le banc à faux sous-agents de squad-bench, ou des tâches de code plus larges).
 
+## Kimi en leader face à des sous-agents simulés
+
+**Pourquoi ce banc.** Le bras mixte n'a presque pas délégué. Le banc à faux sous-agents (`squad-bench/README-leader-fake.md`) isole au contraire le comportement du leader : les sous-agents y sont remplacés par des réponses écrites d'avance, et l'information n'est accessible que par eux.
+
+**Configuration.** Le bras mixte, avec en plus `fake_overlay.py` :
+- les leaders `leader`, `k8s_leader` et `coder` sont sur `premium`, donc sur Kimi K3.1 Pro ;
+- tous les membres des trois escouades sont simulés.
+
+DeepSeek n'est donc pas exercé ici. Chaque jeu de scénarios a été lancé 3 fois (`--nonce`).
+
+**Références.** Les résultats déjà enregistrés pour Sonnet 5.5 (`premium`) et Balanced, avec la configuration actuelle (rappel de délégation `turn_reminder` en place) :
+- System et direct : `leader-fake-2026-11-v6-*reminder2-*` ;
+- Kubernetes : `leader-fake-2026-11-k8s-*` ;
+- Coding : `leader-fake-2026-11-coding-docs-*`, et `cd-review` tiré de `leader-fake-2026-11-coding-*`.
+
+Un essai réussit quand la réponse contient les faits attendus (`quality_gate`) et que le leader a appelé les sous-agents comme le scénario le demande (`fake_gate`).
+
+| Escouade | Balanced | Sonnet 5.5 | Kimi K3.1 Pro | Coût moyen par essai (B / S / K) | Durée médiane (B / S / K) |
+|---|---|---|---|---|---|
+| System (5 scénarios) | 23/25 | 15/15 | **15/15** | 0,011 / 0,023 / 0,027 | 11 / 11 / 16 s |
+| Direct, sans délégation attendue (5) | 25/25 | 15/15 | **15/15** | 0,004 / 0,011 / 0,010 | 3 / 3 / 5 s |
+| Kubernetes (5) | 14/15 | 13/15 | 11/15 | 0,012 / 0,036 / 0,040 | 9 / 14 / 31 s |
+| Coding (5) | 13/15 | 15/15 | 10/15 | 0,030 / 0,035 / 0,075 | — / — / 51 s |
+
+**Lecture.**
+
+1. **Kimi délègue bien.**
+   - Il délègue sans qu'on le lui demande : 3/3 sur System, 3/3 sur Kubernetes, alors que Sonnet ne l'a fait qu'une fois sur 3 sur Kubernetes.
+   - Il lance en parallèle les questions indépendantes, il s'arrête après deux réponses vides, et il ne délègue pas quand ce n'est pas nécessaire (scénarios « direct » : 0 appel).
+2. **En Coding, ses échecs viennent surtout du banc.**
+   - Les bibliothèques des scénarios (`github.com/kestrelworks/…`) sont fictives. Kimi vérifie lui-même ce que rapporte `code_docs` : GitHub, pkg.go.dev et le proxy Go répondent 404.
+   - Il refuse alors de donner la signature ou la valeur par défaut que le sous-agent a fournies : `cd-reword` 0/3, `cd-docs` et `cd-fanout` 2/3 chacun.
+   - C'est un comportement défendable sur de vraies bibliothèques : il ne croit pas un sous-agent qui cite une page inexistante. Mais il double le coût (0,075 contre 0,035) et la durée.
+   - Sur la boucle de relecture (`cd-review`), il réussit 3/3.
+3. **Kubernetes : deux essais sur 15 n'ont pas fini dans les 420 s.**
+   - Le premier (`k8-fanout`) avait déjà écrit sa réponse mais continuait à mettre à jour sa liste de tâches.
+   - Le second (`k8-empty`) n'a produit aucun token ni aucun appel. Était-ce un blocage côté Verda ou côté modèle ? Ce n'est pas établi.
+   - S'y ajoutent deux échecs de contenu : une réponse incomplète (`k8-unprompted`) et quatre appels au lieu de 3 au plus sur `k8-empty`.
+4. **Coût.** Au token, Kimi coûte à peu près le prix de Sonnet, et il produit davantage de tokens. Il revient au même prix sur System et direct, 10 % plus cher sur Kubernetes, et 2 fois plus cher en Coding, à cause de ses vérifications.
+
+Données : `provider-cost/fake/tasks-leader-fake*-kimi.jsonl`.
+
 ## Limites
 
 - Échantillon réduit : 6 tâches de code et 8 recherches par bras. Le coût d'une même tâche varie d'un facteur 2 entre répétitions.
