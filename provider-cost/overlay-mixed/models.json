@@ -1,0 +1,52 @@
+{
+ "providers": {
+  "verda": {
+   "kind": "openai_compat",
+   "base_url": "https://inference.verda.com/v1",
+   "api_key": "VERDA_KEY"
+  }
+ },
+ "models": {
+  "premium": {
+   "provider_ref": "verda",
+   "model": "kimi-k3-1-pro",
+   "prompt_cache": false,
+   "vision": false,
+   "input_token_price_per_million": 1.9,
+   "output_token_price_per_million": 9.5,
+   "cached_input_token_price_per_million": 0.19
+  },
+  "simple": {
+   "provider_ref": "verda",
+   "model": "deepseek-4-1-flash-1017",
+   "prompt_cache": false,
+   "input_token_price_per_million": 0.075,
+   "output_token_price_per_million": 0.3,
+   "cached_input_token_price_per_million": 0.003
+  },
+  "balanced": {
+   "provider_ref": "verda",
+   "model": "deepseek-4-1-flash-1017",
+   "prompt_cache": false,
+   "input_token_price_per_million": 0.075,
+   "output_token_price_per_million": 0.3,
+   "cached_input_token_price_per_million": 0.003
+  },
+  "high": {
+   "provider_ref": "verda",
+   "model": "deepseek-4-1-flash-1017",
+   "prompt_cache": false,
+   "input_token_price_per_million": 0.075,
+   "output_token_price_per_million": 0.3,
+   "cached_input_token_price_per_million": 0.003
+  },
+  "hosted": {
+   "provider_ref": "verda",
+   "model": "deepseek-4-1-flash-1017",
+   "prompt_cache": false,
+   "input_token_price_per_million": 0.075,
+   "output_token_price_per_million": 0.3,
+   "cached_input_token_price_per_million": 0.003
+  }
+ }
+}

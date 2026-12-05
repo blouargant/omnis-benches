@@ -1,0 +1,6 @@
+verda-mixed code-weekdays    rep0 0.447  prompt=1446964 cached=1374784 (95%) wall=176s status=done tests=True armtotal=0.45
+verda-mixed code-entrycount  rep0 0.104  prompt=227997 cached=199104 (87%) wall=110s status=done tests=True armtotal=0.55
+verda-mixed code-specstring  rep0 0.169  prompt=388928 cached=339392 (87%) wall=112s status=done tests=True armtotal=0.72
+verda-mixed code-weekdays    rep1 0.162  prompt=369274 cached=350656 (95%) wall=154s status=done tests=True armtotal=0.88
+verda-mixed code-entrycount  rep1 0.198  prompt=411552 cached=368448 (90%) wall=134s status=done tests=True armtotal=1.08
+verda-mixed code-specstring  rep1 0.175  prompt=396706 cached=357952 (90%) wall=158s status=done tests=True armtotal=1.26

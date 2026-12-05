@@ -1,0 +1,8 @@
+verda-mixed web-kserve       rep0 0.181  prompt=262145 cached=234240 (89%) wall=108s status=done tests=None armtotal=0.18
+verda-mixed web-moe          rep0 0.137  prompt=179143 cached=167040 (93%) wall=104s status=done tests=None armtotal=0.32
+verda-mixed web-lmcache      rep0 0.572  prompt=1250627 cached=1153728 (92%) wall=218s status=done tests=None armtotal=0.89
+verda-mixed web-ct           rep0 0.021  prompt=48895 cached=46336 (95%) wall=12s status=done tests=None armtotal=0.91
+verda-mixed web-kserve       rep1 0.236  prompt=480317 cached=444416 (93%) wall=106s status=done tests=None armtotal=1.15
+verda-mixed web-moe          rep1 0.069  prompt=78632 cached=68288 (87%) wall=44s status=done tests=None armtotal=1.22
+verda-mixed web-lmcache      rep1 0.475  prompt=672342 cached=575232 (86%) wall=224s status=done tests=None armtotal=1.69
+verda-mixed web-ct           rep1 0.036  prompt=45764 cached=35200 (77%) wall=15s status=done tests=None armtotal=1.73

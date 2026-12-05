@@ -40,6 +40,9 @@ Les trois modèles passent `model-probe` sans échec critique (tool calls en str
 | Verda DeepSeek 4.1 Flash | **0,003** | 6/6 | 88 s | **0,004** | 6,2 | 6/16 | 12 s |
 | Verda GLM 5.4 | 0,150 | 6/6 | 169 s | 0,095 | 5,4 | 9/16 | 43 s |
 | Verda Kimi K3.1 Pro | 0,229 | 6/6 | 141 s | 0,177 | **7,9** | 1/16 | 88 s |
+| Verda mixte (Kimi leaders, DeepSeek sous-agents) | 0,209 | 6/6 | 144 s | 0,216 | 8,1 ¹ | 0/16 ¹ | 105 s |
+
+¹ Note issue de la seconde notation, faite sur les 5 bras ensemble (voir « Bras mixte »). Les notes des autres bras viennent de la première notation, faite sur 4 bras.
 
 Taux de cache : de 78 % (flotte, code) à 95 % (GLM et Kimi, code). Le cache Verda est automatique et efficace, nettement plus que les ~60 % de Scaleway en direct ([rapport du 2026-12-02](cache-cost-2026-12-02.md)).
 
@@ -80,6 +83,32 @@ Taux de cache : de 78 % (flotte, code) à 95 % (GLM et Kimi, code). Le cache Ver
    - Il coûte plus cher, à cause de sa consommation de tokens, et il est 2 à 3 fois plus lent : il raisonne par défaut au maximum. Un `reasoning_effort` plus bas réduirait peut-être l'écart ; cela n'a pas été testé.
 4. **En code, ce banc ne départage pas la qualité.** Les 24 tâches passent toutes les tests, et elles sont trop simples pour séparer les modèles.
 
+## Bras mixte : Kimi en leader, DeepSeek pour les sous-agents
+
+**Configuration.** C'est la configuration livrée, avec une surcouche `provider-cost/overlay-mixed/models.json` dans la couche utilisateur :
+- le rang `premium` (les leaders `coder` et `knowledge_leader`) passe sur Kimi K3.1 Pro ;
+- les rangs `simple`, `balanced`, `high` et `hosted` (tous les sous-agents) passent sur DeepSeek 4.1 Flash.
+
+Tous ces modèles sont appelés en direct chez Verda.
+
+**Le mélange ne change presque rien, parce que les leaders ne délèguent pas.**
+- **Recherche web.** `knowledge_leader` ne délègue jamais sur ces questions : il fait la recherche lui-même. Ce bras revient donc à Kimi seul, et ses écarts de coût avec le bras Kimi sont du bruit entre essais (0,216 contre 0,177).
+- **Code.** `coder` a appelé `code_scout` (sur DeepSeek) dans 5 tâches sur 6. Chaque appel a coûté environ 0,0015, soit moins de 1 % du coût de la tâche : le coût reste celui de Kimi en leader (0,209 contre 0,229).
+
+**Seconde notation, sur les 5 bras ensemble** (10 réponses par question, `web-scores-5arms-2026-12-05.jsonl`) :
+
+| Bras | Note /10 | Notes ≤ 5 |
+|---|---|---|
+| Kimi K3.1 Pro | 8,1 | 0/16 |
+| Mixte | 8,1 | 0/16 |
+| Flotte (Sonnet 5.5) | 7,5 | 0/16 |
+| DeepSeek 4.1 Flash | 6,4 | 4/16 |
+| GLM 5.4 | 5,5 | 7/16 |
+
+L'ordre est le même qu'à la première notation, sur 4 bras.
+
+**Conclusion.** Faire tourner les sous-agents sur DeepSeek ne réduit le coût que si les leaders délèguent. Sur ce banc, ils ne le font quasiment pas : la facture dépend du modèle du leader. Pour mesurer le gain d'un tel mélange, il faut des tâches qui forcent la délégation (le banc à faux sous-agents de squad-bench, ou des tâches de code plus larges).
+
 ## Limites
 
 - Échantillon réduit : 6 tâches de code et 8 recherches par bras. Le coût d'une même tâche varie d'un facteur 2 entre répétitions.
@@ -96,5 +125,7 @@ Fichiers dans `provider-cost/` :
 | `run_arms.py` | Lanceur multi-bras |
 | `code-2026-12-05.jsonl` | Un enregistrement squad-bench par tâche de code, avec `cost`, `tests_pass` et `diff_lines` |
 | `web-2026-12-05.jsonl` | Un enregistrement squad-bench par recherche web, avec la réponse |
-| `web-scores-2026-12-05.jsonl` | Notes des juges |
+| `web-scores-2026-12-05.jsonl` | Notes des juges, première notation (4 bras) |
+| `web-scores-5arms-2026-12-05.jsonl` | Notes des juges, seconde notation (5 bras, bras mixte compris) |
+| `overlay-mixed/models.json` | Surcouche du bras mixte |
 | `*-run.log` | Journaux d'exécution |
