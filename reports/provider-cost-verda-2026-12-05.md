@@ -165,7 +165,7 @@ Données : `provider-cost/fake/tasks-leader-fake*-kimi.jsonl`.
 | Coût moyen par essai | 0,011 | 0,020 | 0,013 |
 | Coût de l'`investigator` sur `lr-two` | — | 0,023–0,040 | **0,001** |
 
-1. **DeepSeek tient le rôle d'`investigator`.** Ses rapports suffisent au leader dans les 3 essais de `lr-two` (le leader n'a vérifié lui-même qu'une fois, avec 4 appels de plus).
+1. **DeepSeek tient le rôle d'`investigator`.** Ses rapports suffisent au leader dans les 3 essais de `lr-two` : Kimi ne refait aucune recherche lui-même. Le 3ᵉ essai coûte deux fois plus, car Kimi y tient une liste de tâches (4 appels `todo_*`).
 2. **Le sous-agent devient presque gratuit** : 0,001 par appel contre 0,02 à 0,04 pour le rang `high` de la flotte. Le coût restant est celui du leader Kimi.
 3. **Kimi ne délègue pas les recherches en une étape**, comme Sonnet avec le rappel : il les fait lui-même en 3 à 8 s.
 
