@@ -151,6 +151,28 @@ Un essai réussit quand la réponse contient les faits attendus (`quality_gate`)
 
 Données : `provider-cost/fake/tasks-leader-fake*-kimi.jsonl`.
 
+## Bras mixte avec de vrais sous-agents (System)
+
+`tasks-leader-real.json` : l'escouade System réelle (leader Kimi, `investigator` DeepSeek) sur quatre questions dont la réponse est connue, sur une copie isolée du dépôt. 3 répétitions, omnis `develop` 2df76d6, comparées aux enregistrements de novembre (même rappel de délégation, flotte habituelle).
+
+| | Balanced (9 rép.) | Sonnet 5.5 + flotte (3 rép.) | Mixte Kimi + DeepSeek (3 rép.) |
+|---|---|---|---|
+| Réponses correctes | 35/36 | 12/12 | **12/12** |
+| Réponses vides | 0 | 0 | 0 |
+| Délégation sur `lr-two` (deux questions indépendantes) | 2 appels, 7/9 | 2 appels, 3/3 | 2 appels en parallèle, 3/3 |
+| Délégation sur les recherches en une étape | 0 | 0 | 0 |
+| Durée de `lr-two` | 6–49 s | 29–45 s | 15–29 s |
+| Coût moyen par essai | 0,011 | 0,020 | 0,013 |
+| Coût de l'`investigator` sur `lr-two` | — | 0,023–0,040 | **0,001** |
+
+1. **DeepSeek tient le rôle d'`investigator`.** Ses rapports suffisent au leader dans les 3 essais de `lr-two` (le leader n'a vérifié lui-même qu'une fois, avec 4 appels de plus).
+2. **Le sous-agent devient presque gratuit** : 0,001 par appel contre 0,02 à 0,04 pour le rang `high` de la flotte. Le coût restant est celui du leader Kimi.
+3. **Kimi ne délègue pas les recherches en une étape**, comme Sonnet avec le rappel : il les fait lui-même en 3 à 8 s.
+
+Limites : 12 essais, une seule escouade, des questions simples. Les coûts de novembre ont été calculés aux prix du catalogue de la passerelle, ceux du bras mixte aux prix Verda (dollar).
+
+Données : `provider-cost/fake/tasks-leader-real-mixed.jsonl`.
+
 ## Limites
 
 - Échantillon réduit : 6 tâches de code et 8 recherches par bras. Le coût d'une même tâche varie d'un facteur 2 entre répétitions.
