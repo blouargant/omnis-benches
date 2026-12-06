@@ -17,7 +17,8 @@ What it does, per trial:
   so an ``ask_user`` the agent raises is answered "cancelled" rather than
   hanging). Env: OMNIS_SYSTEM_CONFIG_DIR (never OMNIS_CONFIG_PATH),
   OMNIS_HOME under /logs/agent (logs come back to the host),
-  OMNIS_NON_INTERACTIVE=1, OMNIS_START_SQUAD=coding, curator + update check off.
+  OMNIS_NON_INTERACTIVE=1, start squad per variant (coding, knowledge,
+  or none = the router), curator + update check off.
 * post-run — tokens and cost from omnis's own event log (usage.py).
 """
 from __future__ import annotations
@@ -54,7 +55,7 @@ _build_lock = threading.Lock()
 
 
 class OmnisOptions(InstalledAgentOptions):
-    variant: Literal["full", "lean", "full-noreview"] = Field(default="full", description="full = shipped Coding squad; full-noreview = full without the reviewer; lean = coder alone, fs+tests.")
+    variant: Literal["full", "lean", "full-noreview", "general", "knowledge"] = Field(default="full", description="full = shipped Coding squad; full-noreview = full without the reviewer; lean = coder alone, fs+tests; general = router on (non-coding tasks); knowledge = Knowledge squad.")
     omnis_ref: str = Field(default="HEAD", description="omnis git ref to build.")
     omnis_repo: str = Field(default=str(ROOT.parent.parent / "omnis"), description="Path to the omnis checkout (read-only: git archive).")
     in_price: float = Field(default=0.0, description="$ per M input tokens.")
@@ -64,6 +65,7 @@ class OmnisOptions(InstalledAgentOptions):
     max_output_tokens: int = Field(default=32000)
     tiered: bool = Field(default=False, description="Keep the shipped model tiers (production) instead of one model for every agent; cost priced per agent.")
     shape: str = Field(default="", description="squad-bench/shapes.json arm applied as a user-layer overlay (empty = shipped shape).")
+    timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")
 
 
 def _run(cmd: list[str], **kw) -> str:
@@ -138,11 +140,23 @@ class OmnisAgent(BaseInstalledAgent):
             "OMNIS_HOME": "/logs/agent/omnis-home",
             "OMNIS_AGENTSKILLS_DIR": "",
             "OMNIS_NON_INTERACTIVE": "1",
-            "OMNIS_START_SQUAD": "coding",
             "OMNIS_CURATOR_ENABLED": "false",
             "OMNIS_UPDATE_CHECK": "false",
+            **self._squad_env(),
             **self._time_limit_env(),
         }
+
+    def _squad_env(self) -> dict[str, str]:
+        """Start squad per variant (general: none — the router takes every task)
+        and the web-search key for the non-coding variants (host env SERPER_KEY,
+        forwarded only when set; omnis then falls back to DuckDuckGo)."""
+        v = self.options.variant
+        if v in make_sysconf.CODING_VARIANTS:
+            return {"OMNIS_START_SQUAD": "coding"}
+        env = {"OMNIS_START_SQUAD": "knowledge"} if v == "knowledge" else {}
+        if os.environ.get("SERPER_KEY"):
+            env["SERPER_KEY"] = os.environ["SERPER_KEY"]
+        return env
 
     def _time_limit_env(self) -> dict[str, str]:
         """Tell omnis the task's agent time limit (omnis turn_budget max_seconds).
@@ -156,7 +170,7 @@ class OmnisAgent(BaseInstalledAgent):
         try:
             trial = json.loads((self.logs_dir.parent / "config.json").read_text())
             task = tomllib.loads((Path(trial["task"]["path"]) / "task.toml").read_text())
-            limit = float(task["agent"]["timeout_sec"])
+            limit = float(task["agent"]["timeout_sec"]) * self.options.timeout_multiplier
         except (OSError, KeyError, ValueError, TypeError, tomllib.TOMLDecodeError):
             return {}
         secs = int(limit) - 60

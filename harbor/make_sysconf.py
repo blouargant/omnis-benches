@@ -25,6 +25,9 @@ set of bench overrides:
   from the Coding squad's members and its paragraph is cut from the coder's
   instruction (so the coder never calls a tool that is not mounted). Everything
   else is identical, so ``full`` vs ``full-noreview`` isolates the reviewer.
+* variants ``general`` / ``knowledge`` (non-coding datasets) — routing kept
+  (every task through the router) or the Knowledge squad as start squad;
+  ``serper_key`` points at the ``SERPER_KEY`` env var.
 * variant ``lean`` — the Coding squad becomes leaderless with ``coder`` alone,
   tools ``fs`` + ``tests`` only, and an instruction stripped of the team /
   LSP / ast-grep sections (those tools are not mounted).
@@ -44,7 +47,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "squad-bench"))
 import shape_overlay  # noqa: E402
 
-VARIANTS = ("full", "lean", "full-noreview")
+VARIANTS = ("full", "lean", "full-noreview", "general", "knowledge")
+CODING_VARIANTS = ("full", "lean", "full-noreview")
+# Non-coding variants (GAIA, DABstep…): omnis as shipped for a general user.
+#   general   — routing on: every task enters through the Omnis router, which
+#               picks the squad (what a new chat does in production).
+#   knowledge — routing off, every task starts on the Knowledge squad (its
+#               leader has Bash + file tools + web search/fetch).
+# Both point serper_key at the SERPER_KEY env var (empty ⇒ DuckDuckGo fallback).
 
 # Catalogue tiers the shipped agents reference via model_ref. All are aliased
 # to the bench model so no agent can resolve to an unreachable endpoint even
@@ -135,9 +145,17 @@ def overlay_seed_cmd(sysconf: str, home: str) -> str:
 def patch_agents(agents: dict, variant: str) -> dict:
     a = json.loads(json.dumps(agents))
     a["agents"] = [n for n in a["agents"] if n not in ("curator", "reflector")]
+    a["turn_budget"] = {"max_tool_calls": 0, "max_tokens": 0}
+    if variant not in CODING_VARIANTS:
+        a["serper_key"] = "SERPER_KEY"
+        if variant == "knowledge":
+            a["router_squad"] = "none"
+            a["start_squad"] = "knowledge"
+        else:  # general: keep the shipped router, no start squad
+            a.pop("start_squad", None)
+        return a
     a["router_squad"] = "none"
     a["start_squad"] = "coding"
-    a["turn_budget"] = {"max_tool_calls": 0, "max_tokens": 0}
     coding = [s for s in a["squads"] if s["name"].lower() == "coding"]
     if not coding:
         raise SystemExit("no Coding squad in the shipped agents.json")

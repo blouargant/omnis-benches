@@ -1,4 +1,4 @@
-# harbor/ — omnis as a harness under Harbor (Terminal-Bench 2.1, DeepSWE v1.1)
+# harbor/ — omnis as a harness under Harbor (Terminal-Bench 2.1, DeepSWE v1.1, GAIA, DABstep)
 
 Runs omnis as a coding-agent **harness** on the two benchmarks of the
 [Harness Leaderboard](https://joelniklaus-harness-leaderboard.hf.space)
@@ -24,6 +24,46 @@ at its own model; `-m` is then only a label. `SHAPE=<arm>` applies a
 `squad-bench/shapes.json` arm (e.g. `coding-C` = without `reviewer` and
 `code_scout`) as an overlay copied into the omnis user layer before the run.
 Example: `TIERED=1 SHAPE=coding-B ./run.sh tb full smoke`.
+
+## Non-coding datasets (GAIA, DABstep)
+
+`./run.sh gaia general smoke` / `./run.sh dabstep general smoke` run omnis on
+two Harbor Hub datasets that are not coding tasks:
+
+| Bench | Harbor dataset | Tasks | Verifier |
+|---|---|---|---|
+| `gaia` | `gaia/gaia` (GAIA validation) | 165 (53 L1 / 86 L2 / 26 L3) | exact match after lower-casing and trimming (stricter than GAIA's own quasi-exact match) |
+| `dabstep` | `adyen/dabstep` | 450 (72 easy / 378 hard) | DABstep's fuzzy scorer |
+
+Both ask for the answer in `/app/answer.txt` and allow internet. They are not
+git-pinned: `fetch-tasks.sh` downloads the registry's latest copy once into
+the cache and prints the digest of the tree on stderr. Subsets (`smoke` 6,
+`pilot` 30, `full`) are stratified by level / difficulty, seed 20261206.
+
+Two variants for them (the coding variants still force the Coding squad):
+
+| Variant | What runs |
+|---|---|
+| `general` | omnis as a new chat in production: the Omnis router picks the squad |
+| `knowledge` | routing off, every task starts on the Knowledge squad |
+
+Both set `serper_key: "SERPER_KEY"` and forward the host's `SERPER_KEY` (root
+`.env`) into the sandbox; without it omnis falls back to DuckDuckGo.
+
+## Terminal-Bench 4 (`tb4`)
+
+`./run.sh tb4 <variant> smoke` runs `terminal-bench/terminal-bench` 4.0.0 from
+the Harbor Hub (the "Terminal-Bench 4.1" leaderboard set: 66 tasks, many of
+them not coding — finance, planning, music, linguistics). Not git-pinned
+either: `fetch-tasks.sh` prints the tree digest (`1387b7ec03a9` on 2026-12-06).
+Tasks allow up to 8 h of agent time; 11 need several containers, 3 a GPU, some
+up to 32 GB of RAM. The `smoke` subset holds 5 single-container, CPU-only,
+≤ 4 GB tasks a workstation can run.
+
+`AGENT_TIMEOUT_MULT=<f>` scales every task's agent timeout (Harbor's
+`--agent-timeout-multiplier`) and passes the same factor to omnis, whose turn
+time limit (`OMNIS_TURN_MAX_SECONDS`) follows it. `AGENT_TIMEOUT_MULT=0.125`
+caps TB4 tasks at 1 h; results are then not comparable to the leaderboard.
 
 ## How it maps onto the leaderboard's method
 

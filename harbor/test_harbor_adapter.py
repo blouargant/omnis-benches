@@ -115,6 +115,17 @@ if __name__ == "__main__":
 
 
 class NoReviewVariantTest(unittest.TestCase):
+    def test_general_keeps_the_router_and_knowledge_starts_on_knowledge(self):
+        g = make_sysconf.patch_agents(AGENTS, "general")
+        self.assertEqual(g["router_squad"], "omnis")
+        self.assertNotIn("start_squad", g)
+        self.assertEqual(g["serper_key"], "SERPER_KEY")
+        self.assertEqual(g["squads"], AGENTS["squads"])  # Coding squad untouched
+        k = make_sysconf.patch_agents(AGENTS, "knowledge")
+        self.assertEqual((k["router_squad"], k["start_squad"]), ("none", "knowledge"))
+        c = make_sysconf.patch_agents(AGENTS, "full")
+        self.assertNotIn("serper_key", c)
+
     def test_full_noreview_drops_only_the_reviewer(self):
         models = make_sysconf.bench_models("m1", context_length=1000, max_output_tokens=10,
                                            in_price=1, out_price=2, cache_price=0.1)

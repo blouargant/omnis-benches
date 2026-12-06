@@ -2,7 +2,7 @@
 # Run omnis under Harbor on Terminal-Bench 2.1 / DeepSWE v1.1, Harness
 # Leaderboard style (pinned task commits, same model for every agent, k attempts).
 #
-#   ./run.sh <tb|deepswe> <full|lean|full-noreview> [subset] [extra harbor args...]
+#   ./run.sh <tb|tb4|deepswe|gaia|dabstep> <full|lean|full-noreview|general|knowledge> [subset] [extra harbor args...]
 #
 # subset: smoke (the leaderboard's 3-task smoke subset, default) | pilot |
 #         full | a comma list of task names.
@@ -10,14 +10,16 @@
 #   IN_PRICE / OUT_PRICE / CACHE_PRICE ($/M), CONTEXT_LENGTH, ATTEMPTS (k, default 1),
 #   CONCURRENCY (default 2), OMNIS_REPO / OMNIS_REF (omnis build), JOBS_DIR, JOB_NAME,
 #   TIERED=1 (shipped model tiers, priced per agent; -m is then only the label),
-#   SHAPE=<squad-bench/shapes.json arm> (squad-shape overlay in the user layer).
+#   SHAPE=<squad-bench/shapes.json arm> (squad-shape overlay in the user layer),
+#   AGENT_TIMEOUT_MULT=<f> (scales the tasks' agent time limit, for Harbor and omnis;
+#   TB4 gives 8 h per task).
 # Credentials: OPENAI_BASE_URL / OPENAI_API_KEY from the repo-root .env (single
 # mechanism, see ../CLAUDE.md).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-BENCH="${1:?usage: run.sh <tb|deepswe> <full|lean|full-noreview> [subset] [harbor args...]}"
-VARIANT="${2:?variant full|lean|full-noreview}"
+BENCH="${1:?usage: run.sh <tb|tb4|deepswe|gaia|dabstep> <full|lean|full-noreview|general|knowledge> [subset] [harbor args...]}"
+VARIANT="${2:?variant full|lean|full-noreview|general|knowledge}"
 SUBSET="${3:-smoke}"
 shift $(( $# >= 3 ? 3 : $# ))
 
@@ -54,6 +56,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   -a omnis_harbor.agent:OmnisAgent \
   --ak "variant=$VARIANT" --ak "in_price=$IN_PRICE" --ak "out_price=$OUT_PRICE" \
   --ak "cache_price=$CACHE_PRICE" --ak "context_length=$CONTEXT_LENGTH" \
+  ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
   ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \
   -m "$MODEL" -k "$ATTEMPTS" -n "$CONCURRENCY" "${NET[@]}" \
