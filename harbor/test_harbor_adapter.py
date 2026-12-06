@@ -109,6 +109,16 @@ class SummarizeTest(unittest.TestCase):
         self.assertEqual((t["scored"], t["resolved"], t["infra_errors"]), (2, 1, 1))
         self.assertAlmostEqual(t["cost_per_resolved"], 0.4)
 
+    def test_checks_counts_nested_criteria_without_meta(self):
+        details = {"reward": {"kind": "group", "components": [{"detail": {"criteria": [
+            {"name": "pytest_completed_successfully", "value": 0.0},
+            {"name": "a", "value": 1.0}, {"name": "b", "value": 0.0}, {"name": "c", "value": 1.0}]}}]}}
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "verifier").mkdir()
+            (Path(d) / "verifier" / "reward-details.json").write_text(json.dumps(details))
+            self.assertEqual(summarize.checks(Path(d)), (2, 3))
+            self.assertIsNone(summarize.checks(Path(d) / "missing"))
+
 
 if __name__ == "__main__":
     unittest.main()

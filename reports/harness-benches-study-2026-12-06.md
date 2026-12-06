@@ -100,7 +100,38 @@ What the trial shows about omnis:
 - The agent replied in French on music-harmony (`full`) without being asked;
   not investigated.
 
-Jobs: `harbor/jobs/study-tb4-full-smoke`, `study-tb4-general-smoke`.
+### Baseline: mini-swe-agent, same model, same tasks, same 1 h cap
+
+| Task | omnis `full` | omnis `general` | mini-swe-agent |
+|---|---|---|---|
+| cargo-flight-dispatch | 32/40 | 32/40 | 32/40 |
+| fin-saccr-rwa | 21/24 | 22/24 | **24/24 (resolved)** |
+| music-harmony | 10/13 | 8/13 | 0/13 (context overflow) |
+| production-planning | 1/20 | 18/20 | 16/20 |
+| sound-change-cascade | 5/7 | 5/7 | 0/7 (context overflow) |
+| **Checks / resolved** | 69/104, 0/5 | **85/104**, 0/5 | 72/104, **1/5** |
+| **Cost** | $8.21 | $11.24 | $10.48* |
+| Agent time (sum) | 2.9 h | 3.4 h | 1.3 h |
+
+\* computed from its tokens at the same prices (36.8M prompt tokens, 79 %
+cached, 0.6M output).
+
+- mini-swe-agent has no compaction: 3 of 5 runs ended on the provider's
+  262k-token window (`ApiRateLimitError` / `NonZeroAgentExitCodeError` wrapping a
+  context-length 400). On `fin-saccr-rwa` the files were already written and
+  correct, so the overflow cost nothing; on the two others it lost every check.
+  omnis's compaction kept all ten of its runs alive.
+- Where both finished, the work is of the same quality: identical 8 failures
+  on cargo, production-planning 16/20 vs omnis 18/20 (router) — and
+  mini-swe-agent got fin-saccr fully right where omnis missed EAD by > 1 %.
+- mini-swe-agent is 2–3× faster per task and writes ~2× less output; omnis
+  spends its extra time and tokens in reviews, reasoning cuts and longer
+  iteration, without more checks to show for it except where survival mattered.
+- 5 tasks × 1 attempt: none of these differences is significant. The next
+  useful step is TB4 `pilot` (more tasks), with ≥ 2 attempts.
+
+Jobs: `harbor/jobs/study-tb4-full-smoke`, `study-tb4-general-smoke`,
+`study-tb4-miniswe-smoke`.
 
 ## Harness-Bench: what joining would take
 

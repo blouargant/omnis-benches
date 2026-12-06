@@ -5,7 +5,9 @@
 
 One row per trial: task, variant, reward (resolved = reward >= 1, the
 leaderboard's binary resolve), tokens (prompt incl. cache / cached / output),
-model calls, tool calls, USD cost, agent wall time, and the exception if the
+model calls, tool calls, USD cost, agent wall time, the verifier checks
+passed (from verifier/reward-details.json when the task has one — TB4 scores
+all-pass, so a 0 hides how close the work was), and the exception if the
 trial did not complete (an infra error is NOT a fail — the leaderboard retries
 then excludes them, so they are reported apart). Then per (job) totals:
 resolve rate over scored trials, mean cost per trial, cost per resolved task.
@@ -25,7 +27,38 @@ def _secs(t: dict | None) -> float | None:
     return (f(t["finished_at"]) - f(t["started_at"])).total_seconds()
 
 
-def trial_row(result: dict) -> dict:
+# Criteria a pytest-based verifier adds about the run itself, not the work.
+_META_CRITERIA = ("pytest_completed_successfully", "pytest_report_available")
+
+
+def _criteria(o, acc: list) -> None:
+    if isinstance(o, dict):
+        for c in o.get("criteria") or []:
+            if isinstance(c, dict) and c.get("name") not in _META_CRITERIA:
+                acc.append(c.get("value") or 0)
+        for v in o.values():
+            _criteria(v, acc)
+    elif isinstance(o, list):
+        for v in o:
+            _criteria(v, acc)
+
+
+def checks(trial_dir: Path) -> tuple[int, int] | None:
+    """(passed, total) verifier checks of a trial, None when not reported."""
+    p = trial_dir / "verifier" / "reward-details.json"
+    if not p.exists():
+        return None
+    try:
+        acc: list = []
+        _criteria(json.loads(p.read_text()), acc)
+    except (OSError, ValueError):
+        return None
+    if not acc:
+        return None
+    return sum(1 for v in acc if v >= 1), len(acc)
+
+
+def trial_row(result: dict, trial_dir: Path | None = None) -> dict:
     ar = result.get("agent_result") or {}
     meta = ar.get("metadata") or {}
     vr = result.get("verifier_result") or {}
@@ -49,6 +82,7 @@ def trial_row(result: dict) -> dict:
         "agents": sorted((meta.get("agents") or {}).keys()),
         "agent_s": _secs(result.get("agent_execution")),
         "trial_s": _secs({"started_at": result.get("started_at"), "finished_at": result.get("finished_at")}),
+        "checks": checks(trial_dir) if trial_dir else None,
         "exception": (exc or {}).get("exception_type"),
         "exception_msg": ((exc or {}).get("exception_message") or "")[:200] or None,
     }
@@ -57,7 +91,7 @@ def trial_row(result: dict) -> dict:
 def load(job: Path) -> list[dict]:
     rows = []
     for r in sorted(job.glob("*/result.json")):
-        rows.append(trial_row(json.loads(r.read_text())))
+        rows.append(trial_row(json.loads(r.read_text()), r.parent))
     return rows
 
 
@@ -74,6 +108,8 @@ def totals(rows: list[dict]) -> dict:
         "cost_per_resolved": cost / len(solved) if solved else None,
         "prompt_tok": sum(r["prompt_tok"] or 0 for r in scored),
         "out_tok": sum(r["out_tok"] or 0 for r in scored),
+        "checks_passed": sum(r["checks"][0] for r in scored if r.get("checks")),
+        "checks_total": sum(r["checks"][1] for r in scored if r.get("checks")),
     }
 
 
@@ -94,9 +130,10 @@ def main() -> None:
     for job in a.jobs:
         rows = load(job)
         print(f"\n== {job.name}")
-        print(f"{'task':40} {'var':5} {'rew':>4} {'prompt':>9} {'cached':>9} {'out':>7} {'calls':>5} {'tools':>5} {'$':>7} {'agent_s':>7}  exc")
+        print(f"{'task':40} {'var':5} {'rew':>4} {'checks':>7} {'prompt':>9} {'cached':>9} {'out':>7} {'calls':>5} {'tools':>5} {'$':>7} {'agent_s':>7}  exc")
         for r in rows:
             print(f"{(r['task'] or '')[-40:]:40} {r['variant'] or '':5} {_fmt(r['reward'],0):>4} "
+                  f"{(str(r['checks'][0]) + '/' + str(r['checks'][1])) if r['checks'] else '-':>7} "
                   f"{_fmt(r['prompt_tok']):>9} {_fmt(r['cache_tok']):>9} {_fmt(r['out_tok']):>7} "
                   f"{_fmt(r['model_calls']):>5} {_fmt(r['tool_calls']):>5} {_fmt(r['cost_usd'],4):>7} "
                   f"{_fmt(r['agent_s'],0):>7}  {r['exception'] or ''}")
