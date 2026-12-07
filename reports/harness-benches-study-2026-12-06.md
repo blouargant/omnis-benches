@@ -304,7 +304,34 @@ the same prices (42.2M prompt tokens, 55 % cached, 1.2M output).
 - omnis is steadier: pi has 5 of 15 trials at 0 or 1 check, omnis none of 15.
   pi resolves more tasks fully (3 vs 1) and costs half per set, mostly because its
   failed trials stop early.
-- production-planning: pi scored 1/20 three times (17 in its first run) — not
-  investigated yet.
+- production-planning: pi scored 1/20 three times (17 in its first run); see
+  "pi with a 32768 output cap" below.
 - 5 tasks × 3 attempts: not significant overall; the production-planning gap is
   well beyond noise.
+
+## pi with a 32768 output cap (2026-12-07)
+
+Why pi fails production-planning: Harbor's pi adapter declares only the model
+id, so pi uses its default `maxTokens` of 16384. The model reasons up to that
+limit and the reply carries no tool call (`stopReason: length`); pi ends the
+run (`willRetry: false`). omnis re-sends such a reply once
+(`RetryCutToolCall`).
+
+Job `study-tb4-pi32k-k3`: agent `omnis_harbor.pi32k:Pi32k` (pi with
+`maxTokens` 32768, `PI_MAX_TOKENS`), the two affected tasks, k=3, same model,
+prices and 1 h cap.
+
+| task (checks) | pi 16384 | pi 32768 | omnis v3 (mean) |
+|---|---|---|---|
+| music-harmony /13 | 0, 10, 0 (3.3) | 11, 0, 9 (6.7) | 7.3 |
+| production-planning /20 | 1, 1, 1 | 1, 1, 1 | 17.7 |
+
+- music-harmony: no reply cut any more; the mean doubles, close to omnis. All
+  three trials hit the 1 h cap; the 0/13 trial made 24 turns and had written
+  nothing checkable.
+- production-planning: unchanged. One trial still ended on a reply cut at
+  32768 (17 min); the other two had no cut, ran 32 and 42 turns to the 1 h cap
+  and never wrote the result. The output cap is only part of the gap; the rest
+  is not established (candidates: omnis's continuation of an unattended turn
+  that stops early, and its time notes).
+- Cost: $6.76 for 6 trials ($1.13 per trial; timed-out trials $0.7–2.0).
