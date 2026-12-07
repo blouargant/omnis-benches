@@ -181,15 +181,47 @@ def strip_reviewer(instruction: str) -> str:
     return "".join(lines[:start] + lines[end:])
 
 
-def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: str = "") -> Path:
+PROMPT_ARMS = ("", "concise")
+
+# Arm "concise": the root operating contract (contract.root, every squad root
+# but the router) asks for short text and forbids ending a turn on an announced
+# action. Step 5 ("REPORT after each action") invited a narration per step.
+_REPORT_STEP = """  5. REPORT after each action: what you did, what you saw, what comes next."""
+_CONCISE_REPORT_STEP = """  5. REPORT only what the user needs: the result, what you verified, what
+     is left. No narration between tool calls, no recap of the request."""
+_CONCISE_TAIL = """
+
+Be brief: spend your output on tool calls and results, not prose. Never end a
+turn on an action you announce ("I'll write the file…", "next I will…"): make
+that tool call now. End the turn only when the work is done or you are truly
+blocked."""
+
+
+def concise_contract(default: str) -> str:
+    """The shipped contract.root with the concise edits; refuses a contract
+    that no longer has the step it rewrites."""
+    if _REPORT_STEP not in default:
+        raise SystemExit("prompt arm concise: contract.root changed (no REPORT step)")
+    return default.rstrip("\n").replace(_REPORT_STEP, _CONCISE_REPORT_STEP) + _CONCISE_TAIL
+
+
+def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: str = "",
+          prompt_arm: str = "") -> Path:
     """models None = production tiering (tiered_models of the shipped catalogue).
-    shape = a squad-bench/shapes.json arm, written to <out>/overlay/."""
+    shape = a squad-bench/shapes.json arm, written to <out>/overlay/.
+    prompt_arm = one of PROMPT_ARMS, written as prompt_overrides.json."""
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
+    if prompt_arm not in PROMPT_ARMS:
+        raise ValueError(f"prompt_arm must be one of {PROMPT_ARMS}")
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    golden = "agent/testdata/prompts_golden/contract_root.txt"
     with tarfile.open(src_tar) as tf:
+        if prompt_arm == "concise":
+            _dump(out / "prompt_overrides.json", {"prompts": {
+                "contract.root": concise_contract(tf.extractfile(golden).read().decode())}})
         for m in tf.getmembers():
             top = m.name.split("/", 1)[0]
             if top not in ("config", "registry", "softskills"):
@@ -229,7 +261,7 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
         instr.write_text(strip_reviewer(instr.read_text()))
     if shape:
         shape_overlay.build_overlay(out, shape_overlay.load_arm(shape), out / "overlay")
-    (out / "BENCH_VARIANT").write_text(variant + "\n")
+    (out / "BENCH_VARIANT").write_text(variant + (f"+{prompt_arm}" if prompt_arm else "") + "\n")
     return out
 
 

@@ -65,6 +65,7 @@ class OmnisOptions(InstalledAgentOptions):
     max_output_tokens: int = Field(default=32768, description="The gateway's output cap for deepseek-v4.1-flash is 32768.")
     tiered: bool = Field(default=False, description="Keep the shipped model tiers (production) instead of one model for every agent; cost priced per agent.")
     shape: str = Field(default="", description="squad-bench/shapes.json arm applied as a user-layer overlay (empty = shipped shape).")
+    prompt_arm: str = Field(default="", description="make_sysconf.PROMPT_ARMS: '' = shipped prompts; concise = contract.root asks for short text and no turn ending on an announced action.")
     timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")
 
 
@@ -82,13 +83,15 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
         models = None if opts.tiered else make_sysconf.bench_models(
             model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
             in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price)
-        key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape],
+        key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm],
                                         sort_keys=True).encode()
                              + (ROOT / "make_sysconf.py").read_bytes()
                              + (ROOT.parent / "squad-bench" / "shapes.json").read_bytes()).hexdigest()[:12]
-        sysconf = CACHE / f"sysconf-{opts.variant}{'-' + opts.shape if opts.shape else ''}-{key}"
+        sysconf = CACHE / (f"sysconf-{opts.variant}{'-' + opts.shape if opts.shape else ''}"
+                           f"{'-' + opts.prompt_arm if opts.prompt_arm else ''}-{key}")
         if not (sysconf / "BENCH_VARIANT").exists():
-            make_sysconf.build(build_dir / "src.tar", sysconf, opts.variant, models, shape=opts.shape)
+            make_sysconf.build(build_dir / "src.tar", sysconf, opts.variant, models, shape=opts.shape,
+                               prompt_arm=opts.prompt_arm)
         return build_dir / "omnis", sysconf, version
 
 
@@ -213,7 +216,7 @@ class OmnisAgent(BaseInstalledAgent):
             n_input_tokens=t["prompt"], n_cache_tokens=t["cached"],
             n_output_tokens=t["output"], cost_usd=usd)}
         context.metadata = {
-            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape,
+            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm,
             "omnis_version": getattr(self, "_omnis_version", None),
             "model_calls": t["calls"], "tool_calls": u["tool_calls"],
             "agents": u["agents"],

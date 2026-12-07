@@ -231,3 +231,23 @@ class TieredTest(unittest.TestCase):
                              ["code_scout", "reviewer", "code_docs"])
             cmd = make_sysconf.overlay_seed_cmd("/r/sysconf", "/h")
             self.assertEqual(cmd, "if [ -d /r/sysconf/overlay ]; then cp -r /r/sysconf/overlay/. /h/; fi")
+
+
+class PromptArmTest(unittest.TestCase):
+    def test_concise_rewrites_report_step_and_appends_tail(self):
+        default = ("Method:\n" + make_sysconf._REPORT_STEP + "\n  6. RESPECT.\n\nTools: x.\n")
+        out = make_sysconf.concise_contract(default)
+        self.assertNotIn(make_sysconf._REPORT_STEP, out)
+        self.assertIn("No narration between tool calls", out)
+        self.assertTrue(out.endswith("truly\nblocked."))
+        self.assertIn("6. RESPECT.", out)
+
+    def test_concise_refuses_a_changed_contract(self):
+        with self.assertRaises(SystemExit):
+            make_sysconf.concise_contract("Method:\n  5. SOMETHING ELSE.\n")
+
+    def test_concise_matches_the_shipped_contract(self):
+        golden = Path("/home/bertrand/Documents/Dev/omnis/agent/testdata/prompts_golden/contract_root.txt")
+        if not golden.exists():
+            self.skipTest("no omnis checkout")
+        make_sysconf.concise_contract(golden.read_text())
