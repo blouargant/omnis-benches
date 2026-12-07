@@ -62,7 +62,7 @@ class OmnisOptions(InstalledAgentOptions):
     out_price: float = Field(default=0.0, description="$ per M output tokens.")
     cache_price: float | None = Field(default=None, description="$ per M cached input tokens (default: input price).")
     context_length: int = Field(default=200000)
-    max_output_tokens: int = Field(default=32000)
+    max_output_tokens: int = Field(default=32768, description="The gateway's output cap for deepseek-v4.1-flash is 32768.")
     tiered: bool = Field(default=False, description="Keep the shipped model tiers (production) instead of one model for every agent; cost priced per agent.")
     shape: str = Field(default="", description="squad-bench/shapes.json arm applied as a user-layer overlay (empty = shipped shape).")
     timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")

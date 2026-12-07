@@ -247,7 +247,7 @@ def main() -> None:
     ap.add_argument("--variant", choices=VARIANTS, default="full")
     ap.add_argument("--model", required=True)
     ap.add_argument("--context-length", type=int, default=200000)
-    ap.add_argument("--max-output-tokens", type=int, default=32000)
+    ap.add_argument("--max-output-tokens", type=int, default=32768)
     ap.add_argument("--in-price", type=float, default=0.0)
     ap.add_argument("--out-price", type=float, default=0.0)
     ap.add_argument("--cache-price", type=float, default=None)
