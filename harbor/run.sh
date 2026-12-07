@@ -12,6 +12,7 @@
 #   TIERED=1 (shipped model tiers, priced per agent; -m is then only the label),
 #   SHAPE=<squad-bench/shapes.json arm> (squad-shape overlay in the user layer),
 #   PROMPT=<make_sysconf.PROMPT_ARMS arm> (e.g. concise: prompt_overrides.json),
+#   TIME_NOTES=false (no time-left notes to omnis, ablation),
 #   AGENT_TIMEOUT_MULT=<f> (scales the tasks' agent time limit, for Harbor and omnis;
 #   TB4 gives 8 h per task).
 # Credentials: OPENAI_BASE_URL / OPENAI_API_KEY from the repo-root .env (single
@@ -59,6 +60,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   --ak "cache_price=$CACHE_PRICE" --ak "context_length=$CONTEXT_LENGTH" \
   ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
   ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
+  ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \
   -m "$MODEL" -k "$ATTEMPTS" -n "$CONCURRENCY" "${NET[@]}" \
   -o "$JOBS_DIR" --job-name "$JOB_NAME" -y "$@"

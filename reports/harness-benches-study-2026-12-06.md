@@ -335,3 +335,37 @@ prices and 1 h cap.
   is not established (candidates: omnis's continuation of an unattended turn
   that stops early, and its time notes).
 - Cost: $6.76 for 6 trials ($1.13 per trial; timed-out trials $0.7–2.0).
+
+## omnis ablations on production-planning (2026-12-07)
+
+Which omnis mechanism makes the production-planning gap (omnis 17.7/20, pi 1/20)?
+Same omnis 8c9b014, model, prices and 1 h cap, k=3, one mechanism removed per arm.
+
+- Arm A, `study-tb4-pp-nonotes-k3`: no time notes. The adapter's new
+  `time_notes=false` option (`TIME_NOTES=false` in `run.sh`) leaves
+  `OMNIS_TURN_MAX_SECONDS` unset, so the agent is never told how much time is left.
+- Arm B, `study-tb4-pp-ctx128k-k3`: root model window 131072 instead of 229376.
+  omnis then compacts at about 98k tokens, close to pi's threshold (~110k). The
+  baseline never compacted.
+
+| arm | checks /20 | end of trial | cost (3 trials) |
+|---|---|---|---|
+| omnis v3 (baseline) | mean 17.7 | finished within the hour | — |
+| A: no time notes | 1, 1, 1 | 3 timeouts at 3600 s | $1.31 |
+| B: 128k window | 17, 18, 12 (mean 15.7) | 3127–3302 s | $2.41 |
+| pi 32768 | 1, 1, 1 | 2 timeouts, 1 cut reply | — |
+
+- A: without time notes omnis fails exactly like pi. The three trials (22–31
+  model calls) spent the hour building optimisation and brute-force search
+  scripts in `/tmp/work` and never wrote the output files. The only passing
+  check is "source tables unchanged". No cut reply, no compaction, no
+  auto-continuation.
+- B: compaction costs little. One trial compacted (2.76M prompt tokens, 50
+  calls, one auto-continuation on an announced action); it is the 12/20 trial.
+  With n=1, its effect is not established.
+- Conclusion: the time notes explain the gap. pi gets no signal about the
+  deadline, and on this task it does what omnis does without the notes: it
+  keeps refining the analysis until the cap. Output-cap retries and
+  auto-continuation do not explain it.
+- Follow-up not run: pi with a time signal (or a 200k context window) on the
+  same task.
