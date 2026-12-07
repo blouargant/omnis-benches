@@ -279,3 +279,32 @@ announced action"). deepseek-v4.1-flash-scaleway, 32768 output tokens, 15 trials
   asks the user.
 - music-harmony `GdyofCB` scored 0/13 despite writing `/app/harmony.mxl` (format/verifier
   issue, not investigated).
+
+## pi, 3 attempts (2026-12-07)
+
+Job `study-tb4-pi-smoke-k3`: same model, tasks and 1 h cap as v3, pi with
+`--ak model_api=openai-completions`, 15 trials. Cost computed from its tokens at
+the same prices (42.2M prompt tokens, 55 % cached, 1.2M output).
+
+| task (checks, mean of 3) | pi 1 att. | pi k=3 | omnis v3 baseline |
+|---|---|---|---|
+| cargo-flight-dispatch /40 | 37 | 33.3 (32, 33, 35) | 33.7 |
+| fin-saccr-rwa /24 | 24 ✓ | 20.7 (24 ✓, 14, 24 ✓) | 21.7 |
+| music-harmony /13 | 8 | 3.3 (0, 10, 0) | 7.3 |
+| production-planning /20 | 17 | **1.0** (1, 1, 1) | **17.7** |
+| sound-change-cascade /7 | 6 | 4.3 (6, 7 ✓, 0) | 5.0 |
+| checks per 5-task set | 92 | **62.7** | **85.3** |
+| resolved | 1/5 | 3/15 | 1/15 |
+| cost per 5-task set | $11.88 | $5.71 | $10.71 |
+| agent time per set | 1.7 h | 2.5 h | 2.9 h |
+| trials cut at the 1 h cap | 0 | 4 | 0 |
+
+- pi's single-attempt 92 was a favourable draw: over 3 attempts it falls to 62.7,
+  below omnis v3 (85.3).
+- omnis is steadier: pi has 5 of 15 trials at 0 or 1 check, omnis none of 15.
+  pi resolves more tasks fully (3 vs 1) and costs half per set, mostly because its
+  failed trials stop early.
+- production-planning: pi scored 1/20 three times (17 in its first run) — not
+  investigated yet.
+- 5 tasks × 3 attempts: not significant overall; the production-planning gap is
+  well beyond noise.
