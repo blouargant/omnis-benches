@@ -246,3 +246,36 @@ Jobs: `harbor/jobs/study-tb4-full-smoke-v2`, `study-tb4-general-smoke-v2`.
 
 Jobs: `harbor/jobs/study-gaia-general-smoke{,-fix}`,
 `study-dabstep-general-smoke`, `study-gaia-miniswe-smoke`.
+
+## v3 — router mode, 3 attempts, omnis 8c9b014 (2026-12-07)
+
+Jobs `study-tb4-general-smoke-v3` (baseline) and `study-tb4-general-smoke-v3-concise`
+(`PROMPT=concise`: root contract REPORT step rewritten + "be brief, never end on an
+announced action"). deepseek-v4.1-flash-scaleway, 32768 output tokens, 15 trials each.
+
+| task (checks, mean of 3) | v2 (1 att.) | v3 baseline | v3 concise |
+|---|---|---|---|
+| cargo-flight-dispatch /40 | — | 33.7 | 34.0 |
+| fin-saccr-rwa /24 | — | 21.7 (1 resolved) | 21.3 |
+| music-harmony /13 | — | 7.3 | 6.0 (9, 0, 9) |
+| production-planning /20 | — | 17.7 | 17.7 |
+| sound-change-cascade /7 | — | 5.0 | 5.0 (one router failure) |
+| checks per 5-task set | 70 | 85.3 | 82.3 (85.0 without the router failure) |
+| resolved | 1/5 | 1/15 | 0/15 |
+| cost per 5-task set | $7.96 | $10.71 | $10.71 |
+| output tokens | — | 5.38 M | 5.18 M (−4 %) |
+| replies cut at the output limit | — | 13 | 22 |
+| CLI auto-continuations | — | 0 | 0 |
+
+- The premature-end fixes hold: no turn ended early in 30 trials, no auto-continuation
+  was needed. Checks rose from 70 to 85 per set; cost rose too (runs go to the end).
+- The concise contract changes nothing measurable: same checks, −4 % output, same cost,
+  more cut replies (noise at n=3). Not adopted.
+- One concise trial (sound-change-cascade `jmJ5Mpv`) failed in the **router**: one model
+  call, no route, a reply of advice ending "Would you like me to write out the specific
+  analysis scripts…?" (8 s, 0/7). The router has no contract, so it is not the arm's
+  effect. `continueRequestRE` does not match "Would you like me to …", and the router hop
+  text goes out as a reply: an unattended run should never accept a router reply that
+  asks the user.
+- music-harmony `GdyofCB` scored 0/13 despite writing `/app/harmony.mxl` (format/verifier
+  issue, not investigated).
