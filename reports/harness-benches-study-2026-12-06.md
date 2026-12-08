@@ -363,9 +363,60 @@ Same omnis 8c9b014, model, prices and 1 h cap, k=3, one mechanism removed per ar
 - B: compaction costs little. One trial compacted (2.76M prompt tokens, 50
   calls, one auto-continuation on an announced action); it is the 12/20 trial.
   With n=1, its effect is not established.
-- Conclusion: the time notes explain the gap. pi gets no signal about the
-  deadline, and on this task it does what omnis does without the notes: it
-  keeps refining the analysis until the cap. Output-cap retries and
-  auto-continuation do not explain it.
-- Follow-up not run: pi with a time signal (or a 200k context window) on the
-  same task.
+- ~~Conclusion: the time notes explain the gap.~~ Withdrawn: the provider's
+  speed was not controlled (see below). What these arms do show: at the same
+  slow afternoon throughput (10–31 output tok/s), omnis with notes (arm B)
+  finished and omnis without them (arm A) did not.
+
+## Provider speed confounds the production-planning results (2026-12-08)
+
+The Scaleway endpoint's generation speed varies with the time of day. Output
+tokens per second of agent time, production-planning trials:
+
+| run | start (local) | out tok/s | checks /20 |
+|---|---|---|---|
+| omnis v3 baseline | 03:16–06:21 | 79–166 | 17, 18, 18 |
+| pi 16384 | 10:07–12:49 | 37–86 | 1, 1, 1 (reply cut, 7–16 min) |
+| pi 32768 | 14:19–16:22 | 18–64 | 1, 1, 1 |
+| omnis, no time notes (A) | 17:38–18:38 | 10–31 | 1, 1, 1 |
+| omnis, 128k window (B) | 17:39–18:31 | 14–29 | 18, 12, 17 |
+| pi + time notes | 21:02 | 105–127 | 20, 18, 20 |
+
+- `study-tb4-pp-pitime-k3`: agent `omnis_harbor.pi_time:Pi32kTime`, pi 32768
+  plus a pi extension appending omnis's time-left note (same text and
+  thresholds) before each model call. **The notes never fired**: every trial
+  ended within 16–26 min, before half the 59 min limit. So pi solves the task
+  without any time signal once the provider is fast; $5.21 for 3 trials.
+- The omnis baseline also ran at night. The pi vs omnis gap measured earlier
+  compares a fast night against a slow afternoon, not two harnesses.
+- What holds: when the provider is slow enough that the task barely fits in
+  the hour, omnis's time notes make the difference (A vs B, same hours). The
+  notes cost nothing when the task fits.
+
+## omnis vs pi on Verda (2026-12-08)
+
+Same model on another provider (Verda, `deepseek-4-1-flash-1017`, promo prices
+0.075 in / 0.003 cache / 0.30 out per million), k=3, 1 h cap, omnis 8c9b014,
+pi 32768 with `PI_MAX_RETRIES=20` (Verda answers 429 "tenant rpm" under
+parallel trials; pi's default 3 retries ended every trial within a minute).
+`run.sh` gained `PROVIDER_URL` + `PROVIDER_KEY_VAR` (the key stays off argv).
+Jobs `study-tb4-verda-omnis-k3`, `study-tb4-verda-pi-k3`.
+
+| task | omnis (checks, min, $) | pi (checks, min, $) |
+|---|---|---|
+| production-planning /20 | 16 (33, 0.34), 8 (2, 0.03), 1 (5, 0.04) | 17 (5, 0.07), 1 (3, 0.05), 1 (60, timeout, 0.08) |
+| music-harmony /13 | 0, 0, 0 (26–33 min) | 0, 0, 0 (4–60 min) |
+| total | $1.58 | $0.47 |
+
+- No harness gap: one good production-planning trial each (16 vs 17), the
+  rest early stops. Both score 0/13 on music-harmony: the Verda model fails
+  that task, whatever the harness (on Scaleway both scored 7–10).
+- omnis's two short failures stop on a question to the user in an unattended
+  run ("should I write the best partial plan…?") that the CLI's
+  auto-continuation did not catch. pi's 60 min trial made only 52k output
+  tokens: most of its time likely went into rate-limit waits (not checked).
+- omnis costs 3× more here because it keeps working longer (26–33 min on
+  music-harmony against 4–6 for pi).
+- Lesson for the next comparison: run both agents in the same time window
+  (interleave them, or run at night), and record the provider throughput with
+  each result.

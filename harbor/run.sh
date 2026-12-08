@@ -13,6 +13,7 @@
 #   SHAPE=<squad-bench/shapes.json arm> (squad-shape overlay in the user layer),
 #   PROMPT=<make_sysconf.PROMPT_ARMS arm> (e.g. concise: prompt_overrides.json),
 #   TIME_NOTES=false (no time-left notes to omnis, ablation),
+#   PROVIDER_URL=<base url> PROVIDER_KEY_VAR=<env var name> (another endpoint, e.g. Verda),
 #   AGENT_TIMEOUT_MULT=<f> (scales the tasks' agent time limit, for Harbor and omnis;
 #   TB4 gives 8 h per task).
 # Credentials: OPENAI_BASE_URL / OPENAI_API_KEY from the repo-root .env (single
@@ -26,6 +27,12 @@ SUBSET="${3:-smoke}"
 shift $(( $# >= 3 ? 3 : $# ))
 
 [[ -f "$ROOT/.env" ]] && { set -a; . "$ROOT/.env"; set +a; }
+# Another OpenAI-compatible provider (e.g. Verda): PROVIDER_URL + the NAME of the
+# env var holding its key (PROVIDER_KEY_VAR=VERDA_KEY), so the key stays off argv.
+if [[ -n "${PROVIDER_URL:-}" ]]; then
+  export OPENAI_BASE_URL="$PROVIDER_URL"
+  export OPENAI_API_KEY="${!PROVIDER_KEY_VAR:?PROVIDER_KEY_VAR must name a set env var}"
+fi
 : "${OPENAI_BASE_URL:?OPENAI_BASE_URL missing (root .env)}"
 : "${OPENAI_API_KEY:?OPENAI_API_KEY missing (root .env)}"
 MODEL="${MODEL:-openai/deepseek-v4.1-flash-scaleway}"

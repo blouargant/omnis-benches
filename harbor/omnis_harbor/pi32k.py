@@ -6,6 +6,7 @@ falls back to its default maxTokens (16,384). omnis runs with the gateway's
 (PI_MAX_TOKENS overrides it).
 """
 
+import json
 import os
 from typing import Any
 
@@ -20,3 +21,17 @@ class Pi32k(Pi):
                 for model in provider.get("models", []):
                     model["maxTokens"] = int(os.environ.get("PI_MAX_TOKENS", "32768"))
         return out
+
+    async def run(self, instruction, environment, context) -> None:
+        # PI_MAX_RETRIES: more agent-level retries (default 3). Verda answers
+        # 429 "tenant rpm" under parallel trials; pi's 3 retries ended every
+        # trial within a minute (study-tb4-verda-pi-k3, 2026-12-07).
+        if retries := os.environ.get("PI_MAX_RETRIES"):
+            await self._ensure_config_dir(environment)
+            await self._upload_config_text(
+                environment,
+                content=json.dumps({"retry": {"maxRetries": int(retries), "maxAgentDelayMs": 60000}}),
+                remote_path="/tmp/harbor-pi-agent/settings.json",
+                filename="settings.json",
+            )
+        await super().run(instruction, environment, context)
