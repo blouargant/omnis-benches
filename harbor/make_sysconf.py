@@ -224,6 +224,10 @@ dumps."""
 
 
 def tail_contract(default: str, tail: str) -> str:
+    """Append tail unless the shipped contract already ends with it (omnis
+    ships the batch rule in contract.root since 2026-12-08)."""
+    if default.rstrip("\n").endswith(tail.strip("\n")):
+        return default
     return default.rstrip("\n") + tail
 
 
