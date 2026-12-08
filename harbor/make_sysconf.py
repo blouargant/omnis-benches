@@ -100,7 +100,7 @@ def _dump(p: Path, obj: dict) -> None:
 
 def bench_models(model: str, *, context_length: int, max_output_tokens: int,
                  in_price: float, out_price: float, cache_price: float | None,
-                 prompt_cache: bool | None = None) -> dict:
+                 prompt_cache: bool | None = None, auto_compact_window: int = 0) -> dict:
     entry: dict = {
         "provider_ref": "bench",
         "model": model,
@@ -113,6 +113,11 @@ def bench_models(model: str, *, context_length: int, max_output_tokens: int,
         entry["cached_input_token_price_per_million"] = cache_price
     if prompt_cache is not None:
         entry["prompt_cache"] = prompt_cache
+    if auto_compact_window:
+        # Compact earlier than the window: omnis's compaction pipeline (dedupe,
+        # truncate old tool results, then summarise) runs once the request
+        # passes ~75 % of this value.
+        entry["auto_compact_window"] = auto_compact_window
     models = {t: dict(entry) for t in _TIERS}
     models["bench"] = dict(entry)
     return {
@@ -181,7 +186,7 @@ def strip_reviewer(instruction: str) -> str:
     return "".join(lines[:start] + lines[end:])
 
 
-PROMPT_ARMS = ("", "concise")
+PROMPT_ARMS = ("", "concise", "explore", "batch")
 
 # Arm "concise": the root operating contract (contract.root, every squad root
 # but the router) asks for short text and forbids ending a turn on an announced
@@ -195,6 +200,31 @@ Be brief: spend your output on tool calls and results, not prose. Never end a
 turn on an action you announce ("I'll write the file…", "next I will…"): make
 that tool call now. End the turn only when the work is done or you are truly
 blocked."""
+
+
+# Arm "explore": stop searching once a plan meets every stated constraint.
+# Long trials kept trying variants for marginal gains after a valid plan existed.
+_EXPLORE_TAIL = """
+
+Once you have a result that meets every requirement of the task, deliver it:
+write the files and verify them. Do not keep trying alternatives for a better
+score the task did not ask for. Search further only when a requirement is not
+met, and say which one."""
+
+# Arm "batch": one script per round of experiments, not one tool call per variant.
+# Each tool call re-sends the whole context, so N variants in N calls cost N times
+# the context; in one script they cost it once.
+_BATCH_TAIL = """
+
+Each tool call re-sends your whole context, so make few, larger calls. When you
+want to compare several variants, parameters or checks, write ONE script that
+runs them all and prints a compact summary table, instead of one call per
+variant. Keep printed output short: print what you need to decide, not raw
+dumps."""
+
+
+def tail_contract(default: str, tail: str) -> str:
+    return default.rstrip("\n") + tail
 
 
 def concise_contract(default: str) -> str:
@@ -219,9 +249,12 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
     out.mkdir(parents=True)
     golden = "agent/testdata/prompts_golden/contract_root.txt"
     with tarfile.open(src_tar) as tf:
-        if prompt_arm == "concise":
-            _dump(out / "prompt_overrides.json", {"prompts": {
-                "contract.root": concise_contract(tf.extractfile(golden).read().decode())}})
+        if prompt_arm:
+            default = tf.extractfile(golden).read().decode()
+            text = {"concise": lambda: concise_contract(default),
+                    "explore": lambda: tail_contract(default, _EXPLORE_TAIL),
+                    "batch": lambda: tail_contract(default, _BATCH_TAIL)}[prompt_arm]()
+            _dump(out / "prompt_overrides.json", {"prompts": {"contract.root": text}})
         for m in tf.getmembers():
             top = m.name.split("/", 1)[0]
             if top not in ("config", "registry", "softskills"):
@@ -279,6 +312,7 @@ def main() -> None:
     ap.add_argument("--variant", choices=VARIANTS, default="full")
     ap.add_argument("--model", required=True)
     ap.add_argument("--context-length", type=int, default=200000)
+    ap.add_argument("--auto-compact-window", type=int, default=0)
     ap.add_argument("--max-output-tokens", type=int, default=32768)
     ap.add_argument("--in-price", type=float, default=0.0)
     ap.add_argument("--out-price", type=float, default=0.0)
@@ -287,7 +321,8 @@ def main() -> None:
     models = bench_models(args.model, context_length=args.context_length,
                           max_output_tokens=args.max_output_tokens,
                           in_price=args.in_price, out_price=args.out_price,
-                          cache_price=args.cache_price)
+                          cache_price=args.cache_price,
+                          auto_compact_window=args.auto_compact_window)
     print(build(args.src, args.out, args.variant, models))
 
 

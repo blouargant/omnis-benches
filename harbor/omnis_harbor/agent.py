@@ -62,10 +62,11 @@ class OmnisOptions(InstalledAgentOptions):
     out_price: float = Field(default=0.0, description="$ per M output tokens.")
     cache_price: float | None = Field(default=None, description="$ per M cached input tokens (default: input price).")
     context_length: int = Field(default=200000)
+    auto_compact_window: int = Field(default=0, description="models.json auto_compact_window for the bench model (0 = omnis default): compact earlier than the window.")
     max_output_tokens: int = Field(default=32768, description="The gateway's output cap for deepseek-v4.1-flash is 32768.")
     tiered: bool = Field(default=False, description="Keep the shipped model tiers (production) instead of one model for every agent; cost priced per agent.")
     shape: str = Field(default="", description="squad-bench/shapes.json arm applied as a user-layer overlay (empty = shipped shape).")
-    prompt_arm: str = Field(default="", description="make_sysconf.PROMPT_ARMS: '' = shipped prompts; concise = contract.root asks for short text and no turn ending on an announced action.")
+    prompt_arm: str = Field(default="", description="make_sysconf.PROMPT_ARMS: '' = shipped prompts; concise = short text, no turn ending on an announced action; explore = deliver once every requirement is met; batch = several variants per script, not one call each.")
     time_notes: bool = Field(default=True, description="Tell omnis the task's time limit (OMNIS_TURN_MAX_SECONDS, time-left notes). False = no time notes (ablation).")
     timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")
 
@@ -83,7 +84,8 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
         version = (build_dir / "VERSION").read_text().strip()
         models = None if opts.tiered else make_sysconf.bench_models(
             model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
-            in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price)
+            in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price,
+            auto_compact_window=opts.auto_compact_window)
         key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm],
                                         sort_keys=True).encode()
                              + (ROOT / "make_sysconf.py").read_bytes()
@@ -219,7 +221,7 @@ class OmnisAgent(BaseInstalledAgent):
             n_input_tokens=t["prompt"], n_cache_tokens=t["cached"],
             n_output_tokens=t["output"], cost_usd=usd)}
         context.metadata = {
-            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm,
+            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm, "auto_compact_window": o.auto_compact_window,
             "omnis_version": getattr(self, "_omnis_version", None),
             "model_calls": t["calls"], "tool_calls": u["tool_calls"],
             "agents": u["agents"],
