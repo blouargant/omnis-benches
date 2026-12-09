@@ -119,3 +119,21 @@ def test_reach_skill_empty_list_means_all(tmp_path):
     src = make_omnis(tmp_path)
     assert C.agents_reached("skill:review", src) == {"leader", "coder"}
     assert C.agents_reached("instruction:scout", src) == {"scout"}
+
+
+PROFILED = [
+    {"id": "block.steering", "default": "Steer.", "agents": ["leader"],
+     "profiles": {"light": {"agents": ["coder", "leader2"]}, "other": {"text": "", "agents": ["x"]}}},
+    {"id": "block.dropped", "default": "Default text.", "override": "", "agents": ["leader"]},
+]
+
+
+def test_reach_includes_profile_agents(tmp_path):
+    got = C.agents_reached("prompt:block.steering", make_omnis(tmp_path), prompts=PROFILED)
+    assert got == {"leader", "coder", "leader2", "x"}
+
+
+def test_seed_keeps_dropped_override_distinct_from_absent(tmp_path):
+    seed = C.read_seed(make_omnis(tmp_path), ["prompt:block.dropped", "prompt:block.steering"],
+                       prompts=PROFILED)
+    assert seed == {"prompt:block.dropped": "", "prompt:block.steering": "Steer."}

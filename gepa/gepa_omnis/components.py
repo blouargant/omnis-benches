@@ -62,7 +62,7 @@ def read_seed(omnis_src, names, prompts=None):
             seed[name] = split_front_matter(_skill_file(omnis_src, target).read_text(encoding="utf-8"))[1]
         else:
             e = _catalogue_entry(prompts, target)
-            seed[name] = e.get("override") or e["default"]
+            seed[name] = e["override"] if e.get("override") is not None else e["default"]
     return seed
 
 
@@ -108,7 +108,11 @@ def agents_reached(name, omnis_src, prompts=None):
     if kind in ("instruction", "turn_reminder"):
         return {target}
     if kind == "prompt":
-        return set(_catalogue_entry(prompts, target).get("agents") or [])
+        e = _catalogue_entry(prompts, target)
+        out = set(e.get("agents") or [])
+        for prof in (e.get("profiles") or {}).values():
+            out |= set((prof or {}).get("agents") or [])
+        return out
     out = set()
     for aj in sorted((Path(omnis_src) / "registry" / "agents").glob("*/agent.json")):
         a = json.loads(aj.read_text(encoding="utf-8"))
