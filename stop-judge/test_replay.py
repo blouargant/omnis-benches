@@ -151,6 +151,31 @@ class JudgeLabel(unittest.TestCase):
         replay.collect(Path(self.t.name) / "jobs", self.out)
         rec = [r for r in replay.load(self.out) if r["trial"] == "t__z"][0]
         self.assertEqual(replay.base64.b64decode(rec["tail_b64"]), b"caf\xe9 Shall")
+        dump = Path(self.t.name) / "got.bin"
+        spy = Path(self.t.name) / "spy"
+        spy.write_text("#!/usr/bin/env python3\nimport sys,json\na=sys.argv\nopen(%r,'wb').write(open(a[a.index('--text')+1],'rb').read())\nprint(json.dumps({'regex':'','stopped':False,'reason':'','ok':True}))\n" % str(dump))
+        spy.chmod(0o755)
+        replay._judge_run(rec, str(spy), "/sys/conf")
+        self.assertEqual(dump.read_bytes(), b"caf\xe9 Shall")
+        del rec["tail_b64"]
+        with self.assertRaises(RuntimeError):
+            replay._judge_run(rec, str(spy), "/sys/conf")
+
+    def test_fill_isolates_unexpected_exception(self):
+        orig = replay._judge_one
+        def boom(rec, *a):
+            if rec["trial"] == "taskA__aaa":
+                raise ValueError("boom")
+            return orig(rec, *a)
+        replay._judge_one = boom
+        try:
+            self.assertEqual(replay.judge(self.out, str(self.bin), "/sys/conf"), 3)
+        finally:
+            replay._judge_one = orig
+        by = {r["trial"]: r for r in replay.load(self.out)}
+        self.assertFalse(by["taskA__aaa"]["ok"])
+        self.assertIn("boom", by["taskA__aaa"]["reason"])
+        self.assertTrue(by["taskB__bbb"]["ok"])
 
 
 class Report(unittest.TestCase):
@@ -170,7 +195,9 @@ class Report(unittest.TestCase):
         self.assertIn("relaunch flagged", md)
         recs.append(dict(job="j", trial="e__1", task="e", reward=0.0, relaunches=0, regex="", stopped=False, ok=False, label="STOPPED"))
         md2 = replay.report(recs)
-        self.assertIn("Judge failures: 1", md2)
+        self.assertIn("Judge failures: 1 of 5", md2)
+        self.assertIn("Compared on 4 records", md2)
+        self.assertIn("Unlabelled: 0", md2)
         self.assertIn("| regex | 1 | 1 | 0 | 1 |", md2)
 
 

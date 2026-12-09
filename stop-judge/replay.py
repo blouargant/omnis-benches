@@ -135,10 +135,9 @@ def _judge_run(rec, omnis, sysconf):
     with tempfile.TemporaryDirectory() as t:
         tf, xf = Path(t, "task.md"), Path(t, "text.txt")
         tf.write_text(rec["instruction"])
-        if rec.get("tail_b64"):
-            xf.write_bytes(base64.b64decode(rec["tail_b64"]))
-        else:
-            xf.write_text(rec["text"])
+        if not rec.get("tail_b64"):
+            raise RuntimeError("record has no tail_b64: re-run `collect`")
+        xf.write_bytes(base64.b64decode(rec["tail_b64"]))
         env = {k: v for k, v in os.environ.items() if k != "OMNIS_CONFIG_PATH"}
         env["OMNIS_SYSTEM_CONFIG_DIR"] = sysconf
         p = subprocess.run([omnis, "judge-stop", "--task", str(tf), "--text", str(xf)],
@@ -155,7 +154,7 @@ def _judge_run(rec, omnis, sysconf):
             "prompt_tokens": 0, "output_tokens": 0}
 
 
-def _fill(path, todo_fn, fn, workers, every=10):
+def _fill(path, todo_fn, fn, workers, fail_fn, every=10):
     recs = load(path)
     todo = [r for r in recs if todo_fn(r)]
     done = 0
@@ -164,11 +163,15 @@ def _fill(path, todo_fn, fn, workers, every=10):
             futs = {ex.submit(fn, r): r for r in todo}
             try:
                 for f in as_completed(futs):
-                    futs[f].update(f.result())
+                    try:
+                        res = f.result()
+                    except Exception as e:  # isolate: this record fails, the batch goes on
+                        res = fail_fn(e)
+                    futs[f].update(res)
                     done += 1
                     if done % every == 0:
                         save(path, recs)
-            except BaseException:
+            except KeyboardInterrupt:
                 for f in futs:
                     f.cancel()
                 raise
@@ -180,7 +183,9 @@ def _fill(path, todo_fn, fn, workers, every=10):
 
 def judge(path, omnis, sysconf, workers=4) -> int:
     return _fill(path, lambda r: "stopped" not in r or r.get("ok") is False,
-                 lambda r: _judge_one(r, omnis, sysconf), workers)
+                 lambda r: _judge_one(r, omnis, sysconf), workers,
+                 lambda e: {"regex": "", "stopped": False, "reason": "error: %s" % e, "ok": False,
+                            "prompt_tokens": 0, "output_tokens": 0})
 
 
 # ---------------------------------------------------------------- label
@@ -210,7 +215,8 @@ def label(path, base_url, key, model, workers=4, chat_fn=chat) -> int:
         except Exception as e:  # keep going; record stays unlabeled-but-marked
             return {"label": "", "label_reason": "error: %s" % e}
         return {"label": lab, "label_reason": why}
-    return _fill(path, lambda r: not r.get("label"), one, workers)
+    return _fill(path, lambda r: not r.get("label"), one, workers,
+                 lambda e: {"label": "", "label_reason": "error: %s" % e})
 
 
 # ---------------------------------------------------------------- report
@@ -224,13 +230,18 @@ def _methods(r):
 
 
 def report(recs) -> str:
-    recs = [r for r in recs if r.get("label") in ("STOPPED", "FINISHED")]
-    failed = [r for r in recs if r.get("ok") is False]
-    recs = [r for r in recs if r.get("ok") is not False]
+    judged = [r for r in recs if "stopped" in r]
+    failed = [r for r in judged if r.get("ok") is False]
+    unlabelled = [r for r in recs if r.get("label") not in ("STOPPED", "FINISHED")]
+    label_failed = [r for r in unlabelled if str(r.get("label_reason", "")).startswith("error")]
+    labelled = [r for r in recs if r.get("label") in ("STOPPED", "FINISHED")]
+    recs = [r for r in labelled if "stopped" in r and r.get("ok") is not False]
     stopped = [r for r in recs if r["label"] == "STOPPED"]
     lines = ["# Stop judge: replay of Harbor endings", "",
-             "Labelled runs: %d (STOPPED %d, FINISHED %d)." % (len(recs), len(stopped), len(recs) - len(stopped)),
-             "Judge failures: %d (excluded from every count below)." % len(failed), "",
+             "Compared on %d records: labelled and judged (STOPPED %d, FINISHED %d)." % (len(recs), len(stopped), len(recs) - len(stopped)),
+             "Judge failures: %d of %d judged. Label failures: %d. Unlabelled: %d." % (len(failed), len(judged), len(label_failed), len(unlabelled)),
+             "For reference, over all %d labelled records: regex flagged %d, relaunch flagged %d." % (
+                 len(labelled), sum(1 for r in labelled if r.get("regex")), sum(1 for r in labelled if r.get("relaunches", 0) > 0)), "",
              "Reference = the strong-model label. `relaunch` = the shipped regex fired during the run (stderr).", "",
              "| method | flagged | early stops caught | finished runs flagged | early stops missed |",
              "|---|---|---|---|---|"]
