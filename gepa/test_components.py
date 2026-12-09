@@ -128,9 +128,18 @@ PROFILED = [
 ]
 
 
-def test_reach_includes_profile_agents(tmp_path):
+def test_reach_includes_profile_agents_without_profile_text(tmp_path):
+    # "light" has no text for the id: its agents get the global text.
+    # "other" carries its own text ("" drops it): its agent "x" never sees the
+    # evolved global text, so it is not reached.
     got = C.agents_reached("prompt:block.steering", make_omnis(tmp_path), prompts=PROFILED)
-    assert got == {"leader", "coder", "leader2", "x"}
+    assert got == {"leader", "coder", "leader2"}
+
+
+def test_reach_skips_profile_with_nonempty_text(tmp_path):
+    prompts = [{"id": "block.choice", "default": "C.", "agents": [],
+                "profiles": {"light": {"text": "Light choice.", "agents": ["leader"]}}}]
+    assert C.agents_reached("prompt:block.choice", make_omnis(tmp_path), prompts=prompts) == set()
 
 
 def test_seed_keeps_dropped_override_distinct_from_absent(tmp_path):

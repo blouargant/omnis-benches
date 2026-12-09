@@ -115,8 +115,12 @@ def agents_reached(name, omnis_src, prompts=None):
     if kind == "prompt":
         e = _catalogue_entry(prompts, target)
         out = set(e.get("agents") or [])
+        # A profile carrying its own text for this id shadows the global one:
+        # its agents never receive the evolved text, so they are not reached.
         for prof in (e.get("profiles") or {}).values():
-            out |= set((prof or {}).get("agents") or [])
+            prof = prof or {}
+            if "text" not in prof:
+                out |= set(prof.get("agents") or [])
         return out
     out = set()
     for aj in sorted((Path(omnis_src) / "registry" / "agents").glob("*/agent.json")):
