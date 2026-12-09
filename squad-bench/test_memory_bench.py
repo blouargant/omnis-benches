@@ -2,6 +2,7 @@ import json
 import os
 import unittest
 
+import bench
 import memory_bench
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,6 +44,35 @@ class EvaluateTest(unittest.TestCase):
         p = memory_bench.evaluate(scenario("no-pollution"), ["391"], [mem("x")])
         self.assertFalse(p["memory_count"])
         self.assertTrue(p["step1_answer"])
+
+
+class SquadTest(unittest.TestCase):
+    """--squad NAME: the create-session body carries `squad` only when given."""
+
+    def bodies(self, **kw):
+        from unittest import mock
+        sent = []
+
+        def api(method, base, path, token, body=None):
+            if method == "POST" and path == "/api/sessions":
+                sent.append(body)
+                return {"session_id": "s1"}
+            if method == "GET":
+                return {"memories": []}
+            return {}
+
+        m = bench.fresh()
+        with mock.patch.object(memory_bench.bench, "api", api), \
+             mock.patch.object(memory_bench, "run_step", lambda *a: (m, "ok")):
+            memory_bench.run_scenario("http://x", "t", scenario("no-pollution"), 5, **kw)
+        return sent
+
+    def test_squad_is_sent(self):
+        self.assertTrue(all(b.get("squad") == "system" for b in self.bodies(squad="system")))
+        self.assertTrue(self.bodies(squad="system"))
+
+    def test_squad_absent_by_default(self):
+        self.assertTrue(all("squad" not in b for b in self.bodies()))
 
 
 if __name__ == "__main__":

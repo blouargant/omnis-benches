@@ -10,7 +10,7 @@ memory does not leak). After the last step the collection's memories are read
 back and the scenario's checks run. One JSON record per scenario run.
 
     memory_bench.py --server http://127.0.0.1:18901 --token bench --repeat 3 \
-        --label premium --out runs-memory.jsonl
+        --label premium --out runs-memory.jsonl [--squad system]
 
 Stdlib only; reuses bench.py's HTTP/SSE plumbing and cost accounting.
 """
@@ -89,7 +89,7 @@ def evaluate(scn, step_answers, mems):
     return checks
 
 
-def run_scenario(base, token, scn, deadline):
+def run_scenario(base, token, scn, deadline, squad=None):
     cols = {"main": new_collection(base, token, scn["id"])}
     workdir = tempfile.mkdtemp(prefix="membench-")
     sessions, answers, steps_out = {}, [], []
@@ -103,6 +103,8 @@ def run_scenario(base, token, scn, deadline):
         sid = sessions.get(step["session"])
         if sid is None:
             body = {"collection": cols[key], "dir": workdir, "name": f"mb-{scn['id']}-{step['session']}"}
+            if squad:
+                body["squad"] = squad
             sess = bench.api("POST", base, "/api/sessions", token, body)
             sid = sessions[step["session"]] = sess.get("session_id") or sess.get("id")
         # No cache-busting tag on the prompt: "(run 1d8a19da)" read like a commit
@@ -145,6 +147,7 @@ def main():
     ap.add_argument("--scenario", help="run only these scenarios (comma-separated ids)")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--deadline", type=int, default=420, help="per-step wall-clock cap (s)")
+    ap.add_argument("--squad", help="squad of every session (default: the server's start squad)")
     ap.add_argument("--label", default="", help="tag stored in every record (e.g. the model tier)")
     ap.add_argument("--out", help="append one JSON record per scenario run")
     args = ap.parse_args()
@@ -155,7 +158,7 @@ def main():
         scns = [s for s in scns if s["id"] in want] or sys.exit(f"no scenario {args.scenario}")
     for i in range(args.repeat):
         for scn in scns:
-            rec = run_scenario(args.server, args.token, scn, args.deadline)
+            rec = run_scenario(args.server, args.token, scn, args.deadline, args.squad)
             rec["label"], rec["sample"] = args.label, i + 1
             fails = [k for k, v in rec["checks"].items() if not v]
             print(f"[{args.label}] {scn['id']:<13} #{i+1} {'PASS' if rec['passed'] else 'FAIL'}"

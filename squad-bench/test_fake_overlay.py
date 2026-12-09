@@ -84,6 +84,29 @@ class TestFakeOverlay(unittest.TestCase):
             fake_overlay.build_overlay(self.sys, ["investigator"], 18770, self.out,
                                        leader_model="balanced")
 
+    def test_merge_deep_merges_json_files(self):
+        merge = Path(self.tmp.name) / "light"
+        (merge / "registry/agents/leader").mkdir(parents=True)
+        (merge / "registry/agents/leader/agent.json").write_text(json.dumps({"turn_reminder": ""}))
+        (merge / "prompt_overrides.json").write_text(json.dumps({"prompts": {"memory.reminder": ""}}))
+        (merge / "models.json").write_text(json.dumps({"providers": {"fake": {"api_key": "y"}}}))
+        out = fake_overlay.build_overlay(self.sys, ["investigator"], 18770, self.out,
+                                         leader="leader", leader_model="balanced", merge=merge)
+        self.assertEqual(load(out / "registry/agents/leader/agent.json"),
+                         {"model_ref": "balanced", "turn_reminder": ""})
+        self.assertEqual(load(out / "registry/agents/investigator/agent.json"),
+                         {"model_ref": "fake-investigator"})
+        self.assertEqual(load(out / "prompt_overrides.json"), {"prompts": {"memory.reminder": ""}})
+        models = load(out / "models.json")
+        self.assertEqual(models["providers"]["fake"]["api_key"], "y")
+        self.assertEqual(models["providers"]["fake"]["kind"], "openai_compat")
+        self.assertIn("fake-investigator", models["models"])
+
+    def test_merge_of_missing_dir_is_refused(self):
+        with self.assertRaises(SystemExit):
+            fake_overlay.build_overlay(self.sys, ["investigator"], 18770, self.out,
+                                       merge=Path(self.tmp.name) / "nope")
+
     def test_nothing_to_fake_is_refused(self):
         with self.assertRaises(SystemExit):
             fake_overlay.build_overlay(self.sys, [], 18770, self.out)
