@@ -6,3 +6,5 @@ harbor/**/__pycache__/
 gepa/out/
 session-study/out/
 session-study/__pycache__/
+stop-judge/out/
+stop-judge/__pycache__/
