@@ -144,3 +144,20 @@ off by default; the code, the `stop_judge_model_ref` setting and the Harbor
 arms stay for a later attempt. Lead worth following: the named-stops prompt
 alone (no judge) — the only arm that ended every trial finished; it was not
 measured on its own here.
+
+## Step 2: named stops alone, no judge (TB4, Verda DeepSeek 4.1 Flash, k=3)
+
+Same 4 tasks and settings as step 1; omnis develop 7dfcb50. Endings labelled by claude-sonnet-5-5 (replay.py label).
+
+| Arm | Checks | Unfinished endings | Regex relaunches | Cost |
+|---|---|---|---|---|
+| Regex (ns-tb4-base) | 180/273 | 2/12 (+1 unclear) | 0 | $1.10 |
+| Named stops (ns-tb4-stops) | 196/273 | 0/12 (1 unclear, reads finished) | 0 | $0.90 |
+
+Per task (base / stops): cargo 92/82, production-planning 38/40, fin-saccr 35/59, sound-change 15/15.
+The base fin-saccr gap is one trial that stopped after restating the task (0 checks).
+
+Across both TB4 runs the regex baseline scored 196 and 180 (same config: noise of ~16 checks),
+and ended unfinished 2/12 both times; every arm carrying the named-stops paragraph ended unfinished 0/12.
+The stops paragraph costs nothing (−18 % here, within noise). Verdict: the paragraph alone meets the
+rule (checks not worse, unfinished endings down, cost ≤ +30 %); the judge adds cost and no gain.
