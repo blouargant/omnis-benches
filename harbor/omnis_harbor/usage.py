@@ -97,6 +97,9 @@ def agent_prices(sysconf: Path) -> dict:
         for m in sq.get("members") or []:
             leader_of.setdefault(m, sq.get("leader") or "")
     out = {}
+    judge_ref = cat.get("stop_judge_model_ref") or ""
+    if judge_ref in models:  # the stop judge is no agent: its own entry, never the override
+        out["stop_judge"] = tup(judge_ref)
     for name, ref in refs.items():
         if cat.get("override_model_enabled") and cat.get("override_model_ref"):
             ref = cat["override_model_ref"]

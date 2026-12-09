@@ -251,3 +251,103 @@ class PromptArmTest(unittest.TestCase):
         if not golden.exists():
             self.skipTest("no omnis checkout")
         make_sysconf.concise_contract(golden.read_text())
+
+
+def _arm_tar(d: Path, golden: str) -> Path:
+    p = d / "arm.tar"
+    files = {"config/agents.json": json.dumps(AGENTS), "config/models.json": "{}",
+             "agent/testdata/prompts_golden/contract_root.txt": golden}
+    with tarfile.open(p, "w") as tf:
+        for name, body in files.items():
+            data = body.encode()
+            ti = tarfile.TarInfo(name)
+            ti.size, ti.mode = len(data), 0o644
+            tf.addfile(ti, io.BytesIO(data))
+    return p
+
+
+class StopJudgeArmsTest(unittest.TestCase):
+    def models(self):
+        return make_sysconf.bench_models("m1", context_length=1000, max_output_tokens=10,
+                                         in_price=1, out_price=2, cache_price=0.1)
+
+    def test_stops_arm_appends_named_stops(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            out = make_sysconf.build(_arm_tar(t, "Root contract.\n"), t / "s", "full", self.models(),
+                                     prompt_arm="stops")
+            text = json.loads((out / "prompt_overrides.json").read_text())["prompts"]["contract.root"]
+            self.assertTrue(text.startswith("Root contract."))
+            self.assertTrue(text.endswith("stops you."))
+            self.assertIn("announcing an action without taking it", text)
+
+    def test_no_judge_leaves_models_unchanged(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            out = make_sysconf.build(_arm_tar(t, "x"), t / "s", "full", self.models())
+            self.assertEqual(json.loads((out / "models.json").read_text()), self.models())
+
+    def test_judge_entry_and_ref(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            out = make_sysconf.build(_arm_tar(t, "x"), t / "s", "full", self.models(),
+                                     judge={"model": "jm", "prices": "0.5,1.5,0.05"})
+            m = json.loads((out / "models.json").read_text())
+            j = m["models"]["judge"]
+            self.assertEqual((j["provider_ref"], j["model"], j["max_output_tokens"], j["context_length"]),
+                             ("bench", "jm", 16384, 1000))
+            self.assertEqual((j["input_token_price_per_million"], j["output_token_price_per_million"],
+                              j["cached_input_token_price_per_million"]), (0.5, 1.5, 0.05))
+            self.assertEqual(m["stop_judge_model_ref"], "judge")
+            self.assertNotIn("input_token_price_per_million",
+                             make_sysconf.add_judge(self.models(), "jm")["models"]["judge"])
+
+    def test_judge_usage_is_priced_at_its_own_entry(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            out = make_sysconf.build(_arm_tar(t, "x"), t / "s", "full", self.models(),
+                                     judge={"model": "jm", "prices": "0.5,1.5"})
+            prices = usage.agent_prices(out)
+            self.assertEqual(prices["stop_judge"], (0.5, 1.5, None))
+        ev = ('{"event":"after_model","payload":{"agent":"stop_judge","response":{"UsageMetadata":'
+              '{"promptTokenCount":1000000,"candidatesTokenCount":1000000}}}}')
+        u = usage.parse_events([ev])
+        self.assertEqual(u["agents"]["stop_judge"]["calls"], 1)
+        self.assertAlmostEqual(usage.cost_by_agent(u["agents"], prices, (9, 9, None)), 2.0)
+
+    def test_parse_prices_rejects_bad_spec(self):
+        with self.assertRaises(ValueError):
+            make_sysconf.parse_prices("1")
+
+    def test_agent_env_only_when_set(self):
+        try:
+            from omnis_harbor import agent
+        except ImportError:
+            self.skipTest("harbor not installed")
+        self.assertFalse(agent.OmnisOptions().stop_judge)
+
+
+class JudgeOwnProviderTest(unittest.TestCase):
+    def test_own_provider(self):
+        m = make_sysconf.bench_models("m1", context_length=1000, max_output_tokens=10,
+                                      in_price=1, out_price=2, cache_price=None)
+        own = make_sysconf.add_judge(m, "jm", own_provider=True)
+        self.assertEqual(own["models"]["judge"]["provider_ref"], "judge")
+        self.assertEqual(own["providers"]["judge"], {"kind": "openai_compat",
+                         "base_url": "JUDGE_BASE_URL", "api_key": "JUDGE_API_KEY"})
+        self.assertEqual(own["providers"]["bench"], m["providers"]["bench"])
+        same = make_sysconf.add_judge(m, "jm")
+        self.assertEqual(same["models"]["judge"]["provider_ref"], "bench")
+        self.assertNotIn("judge", same["providers"])
+
+    def test_judge_env(self):
+        try:
+            from omnis_harbor import agent
+        except ImportError:
+            self.skipTest("harbor not installed")
+        o = agent.OmnisOptions(judge_model="jm", judge_own_provider=True)
+        env = {"JUDGE_BASE_URL": "u", "JUDGE_API_KEY": "k"}
+        self.assertEqual(agent.judge_env(o, env), env)
+        with self.assertRaises(ValueError):
+            agent.judge_env(o, {})
+        self.assertEqual(agent.judge_env(agent.OmnisOptions(judge_model="jm"), env), {})

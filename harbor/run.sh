@@ -12,6 +12,10 @@
 #   TIERED=1 (shipped model tiers, priced per agent; -m is then only the label),
 #   SHAPE=<squad-bench/shapes.json arm> (squad-shape overlay in the user layer),
 #   PROMPT=<make_sysconf.PROMPT_ARMS arm> (concise / explore / batch: prompt_overrides.json),
+#   STOP_JUDGE=1 (OMNIS_STOP_JUDGE: a judge model decides unattended early stops),
+#   JUDGE_MODEL=<model id> JUDGE_PRICES=IN,OUT[,CACHE] (the judge's catalogue entry; default
+#   16384 output cap) — PROMPT=stops names the four early-stop endings in the contract,
+#   JUDGE_URL=<base url> JUDGE_KEY_VAR=<env var name> (judge on another endpoint than PROVIDER_URL),
 #   COMPACT_WINDOW=<tokens> (models.json auto_compact_window: compact earlier),
 #   TIME_NOTES=false (no time-left notes to omnis, ablation),
 #   PROVIDER_URL=<base url> PROVIDER_KEY_VAR=<env var name> (another endpoint, e.g. Verda),
@@ -28,6 +32,17 @@ SUBSET="${3:-smoke}"
 shift $(( $# >= 3 ? 3 : $# ))
 
 [[ -f "$ROOT/.env" ]] && { set -a; . "$ROOT/.env"; set +a; }
+# Stop judge on its own endpoint (resolved BEFORE PROVIDER_URL overwrites OPENAI_*):
+# JUDGE_URL + the NAME of the env var holding its key (JUDGE_KEY_VAR); both default to
+# the gateway's OPENAI_BASE_URL / OPENAI_API_KEY as they are now. Own provider when
+# JUDGE_MODEL is set and JUDGE_URL or PROVIDER_URL is.
+JUDGE_OWN=""
+if [[ -n "${JUDGE_MODEL:-}" && ( -n "${JUDGE_URL:-}" || -n "${PROVIDER_URL:-}" ) ]]; then
+  export JUDGE_BASE_URL="${JUDGE_URL:-${OPENAI_BASE_URL:?OPENAI_BASE_URL missing for the judge}}"
+  if [[ -n "${JUDGE_KEY_VAR:-}" ]]; then export JUDGE_API_KEY="${!JUDGE_KEY_VAR:?JUDGE_KEY_VAR must name a set env var}"
+  else export JUDGE_API_KEY="${OPENAI_API_KEY:?OPENAI_API_KEY missing for the judge}"; fi
+  JUDGE_OWN=1
+fi
 # Another OpenAI-compatible provider (e.g. Verda): PROVIDER_URL + the NAME of the
 # env var holding its key (PROVIDER_KEY_VAR=VERDA_KEY), so the key stays off argv.
 if [[ -n "${PROVIDER_URL:-}" ]]; then
@@ -59,7 +74,7 @@ if [[ "$BENCH" == deepswe ]]; then
   "$HERE/prebuild-sidecar.sh"   # the allowlist sidecar; no-op when buildx exists
 fi
 
-JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
+JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" OMNIS_HARBOR_CACHE="$CACHE"
 set -x
 harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
@@ -68,6 +83,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   --ak "cache_price=$CACHE_PRICE" --ak "context_length=$CONTEXT_LENGTH" \
   ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
   ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
+  ${STOP_JUDGE:+--ak "stop_judge=true"} ${JUDGE_MODEL:+--ak "judge_model=$JUDGE_MODEL"} ${JUDGE_PRICES:+--ak "judge_prices=$JUDGE_PRICES"} ${JUDGE_OWN:+--ak "judge_own_provider=true"} \
   ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} ${COMPACT_WINDOW:+--ak "auto_compact_window=$COMPACT_WINDOW"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \
   -m "$MODEL" -k "$ATTEMPTS" -n "$CONCURRENCY" "${NET[@]}" \

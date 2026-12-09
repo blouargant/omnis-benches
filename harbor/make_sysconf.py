@@ -132,6 +132,40 @@ def bench_models(model: str, *, context_length: int, max_output_tokens: int,
     }
 
 
+def parse_prices(spec: str) -> tuple[float, float, float | None]:
+    """'IN,OUT[,CACHE]' ($/M) -> (in, out, cache or None)."""
+    parts = [x.strip() for x in spec.split(",") if x.strip()]
+    if len(parts) not in (2, 3):
+        raise ValueError("judge prices must be IN,OUT[,CACHE]")
+    v = [float(x) for x in parts]
+    return v[0], v[1], (v[2] if len(v) == 3 else None)
+
+
+def add_judge(models: dict, judge_model: str, *, max_output_tokens: int = 16384,
+              prices: str = "", own_provider: bool = False) -> dict:
+    """Add the `judge` catalogue entry (same provider as the bench model; context
+    length from it too) and point stop_judge_model_ref at it. Returns a copy."""
+    m = json.loads(json.dumps(models))
+    cat = m["models"]
+    base = cat.get("bench") or next(iter(cat.values()))
+    entry = {"provider_ref": base["provider_ref"], "model": judge_model,
+             "context_length": base.get("context_length", 200000),
+             "max_output_tokens": max_output_tokens}
+    if prices:
+        i, o, c = parse_prices(prices)
+        entry["input_token_price_per_million"] = i
+        entry["output_token_price_per_million"] = o
+        if c is not None:
+            entry["cached_input_token_price_per_million"] = c
+    if own_provider:  # the judge lives on another endpoint than the bench model
+        entry["provider_ref"] = "judge"
+        m["providers"]["judge"] = {"kind": "openai_compat", "base_url": "JUDGE_BASE_URL",
+                                   "api_key": "JUDGE_API_KEY"}
+    cat["judge"] = entry
+    m["stop_judge_model_ref"] = "judge"
+    return m
+
+
 def tiered_models(shipped: dict) -> dict:
     """The shipped catalogue, unchanged tiers and prices (production tiering),
     with every provider reading the gateway from the env and no override."""
@@ -186,7 +220,7 @@ def strip_reviewer(instruction: str) -> str:
     return "".join(lines[:start] + lines[end:])
 
 
-PROMPT_ARMS = ("", "concise", "explore", "batch")
+PROMPT_ARMS = ("", "concise", "explore", "batch", "stops")
 
 # Arm "concise": the root operating contract (contract.root, every squad root
 # but the router) asks for short text and forbids ending a turn on an announced
@@ -223,6 +257,13 @@ variant. Keep printed output short: print what you need to decide, not raw
 dumps."""
 
 
+# Arm "stops": name the four ways an unattended run ends early (what the stop
+# judge catches), in the contract itself.
+_STOPS_TAIL = """
+
+Nobody will answer during this run. Do not end your turn in any of these four ways: asking permission to continue; stopping at a milestone or summarising instead of doing the next step; waiting on a decision that does not block the work (pick the most reasonable option, state it, and go on); announcing an action without taking it. End only when the task is done or a real blocker (access or data you cannot obtain) stops you."""
+
+
 def tail_contract(default: str, tail: str) -> str:
     """Append tail unless the shipped contract already ends with it (omnis
     ships the batch rule in contract.root since 2026-12-08)."""
@@ -240,10 +281,11 @@ def concise_contract(default: str) -> str:
 
 
 def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: str = "",
-          prompt_arm: str = "") -> Path:
+          prompt_arm: str = "", judge: dict | None = None) -> Path:
     """models None = production tiering (tiered_models of the shipped catalogue).
     shape = a squad-bench/shapes.json arm, written to <out>/overlay/.
-    prompt_arm = one of PROMPT_ARMS, written as prompt_overrides.json."""
+    prompt_arm = one of PROMPT_ARMS, written as prompt_overrides.json.
+    judge = {"model", "max_output_tokens", "prices"}: add the stop-judge entry."""
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
     if prompt_arm not in PROMPT_ARMS:
@@ -257,7 +299,8 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
             default = tf.extractfile(golden).read().decode()
             text = {"concise": lambda: concise_contract(default),
                     "explore": lambda: tail_contract(default, _EXPLORE_TAIL),
-                    "batch": lambda: tail_contract(default, _BATCH_TAIL)}[prompt_arm]()
+                    "batch": lambda: tail_contract(default, _BATCH_TAIL),
+                    "stops": lambda: tail_contract(default, _STOPS_TAIL)}[prompt_arm]()
             _dump(out / "prompt_overrides.json", {"prompts": {"contract.root": text}})
         for m in tf.getmembers():
             top = m.name.split("/", 1)[0]
@@ -279,6 +322,11 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
     (out / "hooks.json").unlink(missing_ok=True)
     if models is None:
         models = tiered_models(_load(out / "models.json"))
+    if judge:
+        models = add_judge(models, judge["model"],
+                           max_output_tokens=judge.get("max_output_tokens", 16384),
+                           prices=judge.get("prices", ""),
+                           own_provider=bool(judge.get("own_provider")))
     _dump(out / "models.json", models)
     _dump(out / "permissions.json", {"permissions": {
         "defaultMode": "bypassPermissions", "deny": [], "ask": [], "allow": []}})
@@ -321,13 +369,21 @@ def main() -> None:
     ap.add_argument("--in-price", type=float, default=0.0)
     ap.add_argument("--out-price", type=float, default=0.0)
     ap.add_argument("--cache-price", type=float, default=None)
+    ap.add_argument("--judge-model", default="")
+    ap.add_argument("--judge-max-output-tokens", type=int, default=16384)
+    ap.add_argument("--judge-prices", default="", help="IN,OUT[,CACHE] $/M")
+    ap.add_argument("--judge-own-provider", action="store_true",
+                    help="judge provider reads JUDGE_BASE_URL / JUDGE_API_KEY")
     args = ap.parse_args()
     models = bench_models(args.model, context_length=args.context_length,
                           max_output_tokens=args.max_output_tokens,
                           in_price=args.in_price, out_price=args.out_price,
                           cache_price=args.cache_price,
                           auto_compact_window=args.auto_compact_window)
-    print(build(args.src, args.out, args.variant, models))
+    judge = ({"model": args.judge_model, "max_output_tokens": args.judge_max_output_tokens,
+              "prices": args.judge_prices,
+              "own_provider": args.judge_own_provider} if args.judge_model else None)
+    print(build(args.src, args.out, args.variant, models, judge=judge))
 
 
 if __name__ == "__main__":

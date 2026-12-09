@@ -25,6 +25,23 @@ at its own model; `-m` is then only a label. `SHAPE=<arm>` applies a
 `code_scout`) as an overlay copied into the omnis user layer before the run.
 Example: `TIERED=1 SHAPE=coding-B ./run.sh tb full smoke`.
 
+**Stop judge and named stops** (unattended early stops, TB4): `STOP_JUDGE=1`
+passes `OMNIS_STOP_JUDGE=1`, so omnis's CLI auto-continue asks a judge model
+instead of prose regexes. `JUDGE_MODEL=<id>` adds a `judge` entry to the
+bench `models.json` (same provider, output cap 16384, which is High's real cap:
+a higher `max_tokens` made every judge call fail silently) and sets
+`stop_judge_model_ref: judge`; without it omnis falls back to `eval_model_ref`.
+`JUDGE_PRICES=IN,OUT[,CACHE]` ($/M) prices it; unset means priced at 0. The
+judge's calls (agent `stop_judge` in the event log) are counted and billed at
+its own prices. `PROMPT=stops` appends to `contract.root` a paragraph naming the
+four early-stop endings (asking permission, stopping at a milestone, waiting on
+a non-blocking decision, announcing without acting).
+When the agent runs on `PROVIDER_URL` (e.g. Verda) the judge keeps the gateway:
+`JUDGE_URL` / `JUDGE_KEY_VAR` (default: `OPENAI_BASE_URL` / `OPENAI_API_KEY` from before
+the `PROVIDER_URL` overwrite) give it its own `judge` provider reading
+`JUDGE_BASE_URL` / `JUDGE_API_KEY` (env-var names in `models.json`, values from the host env only).
+Example: `STOP_JUDGE=1 JUDGE_MODEL=qwen3.5-397b JUDGE_PRICES=0.7,2.1 ./run.sh tb4 full smoke`.
+
 ## Non-coding datasets (GAIA, DABstep)
 
 `./run.sh gaia general smoke` / `./run.sh dabstep general smoke` run omnis on
