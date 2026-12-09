@@ -63,3 +63,32 @@ Per-task notes:
   lightened for everyone ⇒ **profiles are needed**.
 
 Overall: go for profiles (Phase B), with `light` on premium only.
+
+## After the build (Task 7, 2026-12-09)
+
+omnis `feat/prompt-profiles` @ 6df1648: `premium` declares `prompt_profile:
+"light"`, `config/prompt_overrides.json` ships the light set as
+`profiles.light`. Shipped tiered fleet (`MODEL=tiered`), two arms of the same
+build: **T-light** (as shipped) vs **T-guided** (user layer
+`{"profiles_removed": ["light"]}`). `/api/prompts` checked: light texts on the
+five premium agents (coder, leader, k8s_leader, knowledge_leader,
+skill_editor) in T-light only. 3 runs, `--nonce`; memory_bench pinned to the
+System squad.
+
+| Bench | T-guided | T-light |
+|---|---|---|
+| prompt-ab correct / cost / tool calls | 27 / $0.155 / 32 | 24 / $0.149 / 23 |
+| leader-real correct / cost / tool calls | 12 / $0.074 / 11 | 12 / **$0.040 / 6** |
+| memory_bench passed / cost per run | 15 / $0.767 | 15 / **$0.559** |
+| memory_quality (orders-api; newsletter) / cost per run | 9,9,9; 9,8,8 / $0.944 | 9,9,9; 8,8,9 / $0.946 |
+| fake: facts / call-log gate / leader cost | 30 / 30 / $0.148 | 30 / 27 / $0.138 |
+| **real benches cost total** | **$1.940** | **$1.694 (−12.7 %)** |
+
+prompt-ab failures on T-light: 2× `helper-docs` — the Helper runs on
+`balanced` (guided), so its texts are identical in both arms: noise (it says
+the single-model override does not exist, the known `web/docs` gap); 1×
+`symbol-fields` (coder, 2/3; 3/3 in step 0). Fake: the same behaviour change
+as step 0 — no unprompted delegation on `lf-unprompted`, answers still right.
+
+Verdict: the step-0 result holds through the real mechanism — same quality,
+−12.7 % on the real benches (leader turns −46 %, memory −27 %). Shipped.
