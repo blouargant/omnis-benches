@@ -70,6 +70,7 @@ class OmnisOptions(InstalledAgentOptions):
     stop_judge: bool = Field(default=False, description="Set OMNIS_STOP_JUDGE=1: the unattended auto-continue asks a judge model instead of prose regexes.")
     judge_model: str = Field(default="", description="Model id of the stop judge (catalogue entry 'judge', stop_judge_model_ref). Empty = omnis falls back to eval_model_ref.")
     judge_max_output_tokens: int = Field(default=16384)
+    judge_own_provider: bool = Field(default=False, description="The judge uses its own endpoint: JUDGE_BASE_URL / JUDGE_API_KEY are read from the host environment (values never stored).")
     judge_prices: str = Field(default="", description="IN,OUT[,CACHE] $/M for the judge.")
     time_notes: bool = Field(default=True, description="Tell omnis the task's time limit (OMNIS_TURN_MAX_SECONDS, time-left notes). False = no time notes (ablation).")
     timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")
@@ -83,7 +84,19 @@ def _judge(opts: OmnisOptions) -> dict | None:
     if not opts.judge_model:
         return None
     return {"model": opts.judge_model, "max_output_tokens": opts.judge_max_output_tokens,
-            "prices": opts.judge_prices}
+            "prices": opts.judge_prices, "own_provider": opts.judge_own_provider}
+
+
+def judge_env(opts: OmnisOptions, environ=None) -> dict[str, str]:
+    """JUDGE_BASE_URL / JUDGE_API_KEY for a judge on its own provider (host env
+    -> omnis process env); {} otherwise. Values never reach argv or metadata."""
+    if not (opts.judge_model and opts.judge_own_provider):
+        return {}
+    environ = os.environ if environ is None else environ
+    missing = [k for k in ("JUDGE_BASE_URL", "JUDGE_API_KEY") if not environ.get(k)]
+    if missing:
+        raise ValueError(f"judge on its own provider needs {' and '.join(missing)} in the host environment (run.sh JUDGE_URL / JUDGE_KEY_VAR)")
+    return {k: environ[k] for k in ("JUDGE_BASE_URL", "JUDGE_API_KEY")}
 
 
 def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
@@ -98,7 +111,7 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
             in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price,
             auto_compact_window=opts.auto_compact_window)
         key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm,
-                                         opts.judge_model, opts.judge_max_output_tokens, opts.judge_prices],
+                                         opts.judge_model, opts.judge_max_output_tokens, opts.judge_prices, opts.judge_own_provider],
                                         sort_keys=True).encode()
                              + (ROOT / "make_sysconf.py").read_bytes()
                              + (ROOT.parent / "squad-bench" / "shapes.json").read_bytes()).hexdigest()[:12]
@@ -163,6 +176,7 @@ class OmnisAgent(BaseInstalledAgent):
             **self._squad_env(),
             **self._time_limit_env(),
             **({"OMNIS_STOP_JUDGE": "1"} if self.options.stop_judge else {}),
+            **judge_env(self.options),
         }
 
     def _squad_env(self) -> dict[str, str]:

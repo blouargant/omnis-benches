@@ -36,6 +36,10 @@ judge's calls (agent `stop_judge` in the event log) are counted and billed at
 its own prices. `PROMPT=stops` appends to `contract.root` a paragraph naming the
 four early-stop endings (asking permission, stopping at a milestone, waiting on
 a non-blocking decision, announcing without acting).
+When the agent runs on `PROVIDER_URL` (e.g. Verda) the judge keeps the gateway:
+`JUDGE_URL` / `JUDGE_KEY_VAR` (default: `OPENAI_BASE_URL` / `OPENAI_API_KEY` from before
+the `PROVIDER_URL` overwrite) give it its own `judge` provider reading
+`JUDGE_BASE_URL` / `JUDGE_API_KEY` (env-var names in `models.json`, values from the host env only).
 Example: `STOP_JUDGE=1 JUDGE_MODEL=qwen3.5-397b JUDGE_PRICES=0.7,2.1 ./run.sh tb4 full smoke`.
 
 ## Non-coding datasets (GAIA, DABstep)

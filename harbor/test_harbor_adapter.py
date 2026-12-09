@@ -325,3 +325,29 @@ class StopJudgeArmsTest(unittest.TestCase):
         except ImportError:
             self.skipTest("harbor not installed")
         self.assertFalse(agent.OmnisOptions().stop_judge)
+
+
+class JudgeOwnProviderTest(unittest.TestCase):
+    def test_own_provider(self):
+        m = make_sysconf.bench_models("m1", context_length=1000, max_output_tokens=10,
+                                      in_price=1, out_price=2, cache_price=None)
+        own = make_sysconf.add_judge(m, "jm", own_provider=True)
+        self.assertEqual(own["models"]["judge"]["provider_ref"], "judge")
+        self.assertEqual(own["providers"]["judge"], {"kind": "openai_compat",
+                         "base_url": "JUDGE_BASE_URL", "api_key": "JUDGE_API_KEY"})
+        self.assertEqual(own["providers"]["bench"], m["providers"]["bench"])
+        same = make_sysconf.add_judge(m, "jm")
+        self.assertEqual(same["models"]["judge"]["provider_ref"], "bench")
+        self.assertNotIn("judge", same["providers"])
+
+    def test_judge_env(self):
+        try:
+            from omnis_harbor import agent
+        except ImportError:
+            self.skipTest("harbor not installed")
+        o = agent.OmnisOptions(judge_model="jm", judge_own_provider=True)
+        env = {"JUDGE_BASE_URL": "u", "JUDGE_API_KEY": "k"}
+        self.assertEqual(agent.judge_env(o, env), env)
+        with self.assertRaises(ValueError):
+            agent.judge_env(o, {})
+        self.assertEqual(agent.judge_env(agent.OmnisOptions(judge_model="jm"), env), {})

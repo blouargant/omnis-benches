@@ -142,7 +142,7 @@ def parse_prices(spec: str) -> tuple[float, float, float | None]:
 
 
 def add_judge(models: dict, judge_model: str, *, max_output_tokens: int = 16384,
-              prices: str = "") -> dict:
+              prices: str = "", own_provider: bool = False) -> dict:
     """Add the `judge` catalogue entry (same provider as the bench model; context
     length from it too) and point stop_judge_model_ref at it. Returns a copy."""
     m = json.loads(json.dumps(models))
@@ -157,6 +157,10 @@ def add_judge(models: dict, judge_model: str, *, max_output_tokens: int = 16384,
         entry["output_token_price_per_million"] = o
         if c is not None:
             entry["cached_input_token_price_per_million"] = c
+    if own_provider:  # the judge lives on another endpoint than the bench model
+        entry["provider_ref"] = "judge"
+        m["providers"]["judge"] = {"kind": "openai_compat", "base_url": "JUDGE_BASE_URL",
+                                   "api_key": "JUDGE_API_KEY"}
     cat["judge"] = entry
     m["stop_judge_model_ref"] = "judge"
     return m
@@ -321,7 +325,8 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
     if judge:
         models = add_judge(models, judge["model"],
                            max_output_tokens=judge.get("max_output_tokens", 16384),
-                           prices=judge.get("prices", ""))
+                           prices=judge.get("prices", ""),
+                           own_provider=bool(judge.get("own_provider")))
     _dump(out / "models.json", models)
     _dump(out / "permissions.json", {"permissions": {
         "defaultMode": "bypassPermissions", "deny": [], "ask": [], "allow": []}})
@@ -367,6 +372,8 @@ def main() -> None:
     ap.add_argument("--judge-model", default="")
     ap.add_argument("--judge-max-output-tokens", type=int, default=16384)
     ap.add_argument("--judge-prices", default="", help="IN,OUT[,CACHE] $/M")
+    ap.add_argument("--judge-own-provider", action="store_true",
+                    help="judge provider reads JUDGE_BASE_URL / JUDGE_API_KEY")
     args = ap.parse_args()
     models = bench_models(args.model, context_length=args.context_length,
                           max_output_tokens=args.max_output_tokens,
@@ -374,7 +381,8 @@ def main() -> None:
                           cache_price=args.cache_price,
                           auto_compact_window=args.auto_compact_window)
     judge = ({"model": args.judge_model, "max_output_tokens": args.judge_max_output_tokens,
-              "prices": args.judge_prices} if args.judge_model else None)
+              "prices": args.judge_prices,
+              "own_provider": args.judge_own_provider} if args.judge_model else None)
     print(build(args.src, args.out, args.variant, models, judge=judge))
 
 
