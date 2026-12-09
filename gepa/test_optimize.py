@@ -78,3 +78,15 @@ def test_prepare_takes_prompt_reach_from_catalogue(tmp_path):
     prep = optimize.prepare(optimize.load_config(cfg), prompts=cat)
     assert prep["reach"] == {"prompt:block.choice": {"leader"}}
     assert prep["seeds"] == {"prompt:block.choice": "Default rule."}
+
+
+def test_prepare_skips_dropped_prompt_texts(tmp_path):
+    cfg = tmp_path / "run.json"
+    cfg.write_text(json.dumps({"name": "p", "omnis_ref": "develop",
+                               "components": ["prompt:block.dropped", "prompt:block.choice"],
+                               "models": ["balanced"]}))
+    cat = [{"id": "block.dropped", "default": "D.", "override": "", "agents": ["leader"]},
+           {"id": "block.choice", "default": "Default rule.", "agents": ["leader"]}]
+    prep = optimize.prepare(optimize.load_config(cfg), prompts=cat)
+    assert list(prep["seeds"]) == ["prompt:block.choice"]
+    assert list(prep["reach"]) == ["prompt:block.choice"]

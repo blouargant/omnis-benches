@@ -25,6 +25,11 @@ def _catalogue_entry(prompts, pid):
     raise ValueError(f"prompt:{pid} is not in the server's /api/prompts catalogue")
 
 
+def is_dropped(prompts, pid):
+    """True when the served override of a prompt is "" (omnis drops the text)."""
+    return _catalogue_entry(prompts, pid).get("override") == ""
+
+
 def parse(name):
     kind, sep, target = name.partition(":")
     if not sep or not target or kind not in KINDS:

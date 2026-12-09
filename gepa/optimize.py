@@ -55,6 +55,14 @@ def prepare(cfg, prompts=None):
     src = Path(cfg["omnis_src"])
     if prompts is None and any(components.parse(c)[0] == "prompt" for c in cfg["components"]):
         prompts = _fetch_prompts(cfg)
+    kept = []
+    for c in cfg["components"]:
+        kind, target = components.parse(c)
+        if kind == "prompt" and components.is_dropped(prompts, target):
+            print(f"skipping {c}: its text is dropped by the served override", file=sys.stderr)
+            continue
+        kept.append(c)
+    cfg["components"] = kept
     reach = {c: components.agents_reached(c, src, prompts) for c in cfg["components"]}
     agents = set().union(*reach.values())
     try:
