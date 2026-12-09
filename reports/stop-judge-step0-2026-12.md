@@ -111,3 +111,36 @@ the spec used `eval_model_ref`, which is the bench model in Harbor and
 Follow-up found on the way: a judge call that fails (here a `max_tokens`
 above the model's cap) returns `ok:false` with an empty reason; the error
 should be surfaced.
+
+## Step 1: Terminal-Bench 4 with a Premium judge (2026-12-09)
+
+Harbor TB4, Verda `deepseek-4-1-flash-1017` for the agent (general variant,
+1 h cap), Premium (`claude-sonnet-5-5`, gateway) for the judge, omnis
+54cb82a. Tasks production-planning, sound-change-cascade,
+cargo-flight-dispatch, fin-saccr-rwa (music-harmony excluded), k=3, the three
+arms launched together (same provider window). "Unfinished" = the last reply
+labelled STOPPED by `replay.py label` (Premium, labelling prompt, not the
+judge prompt). No trial resolved in any arm, so reward is compared on checks.
+
+| arm | checks (of 273) | unfinished endings | relaunches | stop_judge calls | cost (agent + judge) |
+|---|---|---|---|---|---|
+| regex (shipped) | 196 | 2 / 12 | 1 | — | $0.81 |
+| judge | 180 | 2 / 11 (1 unlabelled) | 4 | 16 | $1.21 (+49 %) |
+| judge + named stops | 196 | **0 / 12** | 2 | 14 | $1.35 (+66 %) |
+
+Checks per task (regex / judge / judge+stops): cargo-flight-dispatch 85 / 75 /
+79, fin-saccr-rwa 60 / 58 / 59, production-planning 36 / 32 / 43,
+sound-change-cascade 15 / 15 / 15. The judge's own cost is ~$0.10 per arm
+(≈ 0.6 cent a call); the rest of the rise is agents working longer after a
+relaunch — sound-change-cascade alone tripled in the stops arm ($0.24 →
+$0.70), where more work bought no check.
+
+**Verdict on the fixed rule** (reward not worse, unfinished endings drop,
+cost ≤ +30 %): **no ship.** The judge alone is worse on checks and does not
+reduce unfinished endings; judge + named stops removes them (2 → 0) at equal
+checks, but costs +66 %. With k=3 and one-trial swings of ±10 checks the check
+differences are within noise; the cost rise is not. `OMNIS_STOP_JUDGE` stays
+off by default; the code, the `stop_judge_model_ref` setting and the Harbor
+arms stay for a later attempt. Lead worth following: the named-stops prompt
+alone (no judge) — the only arm that ended every trial finished; it was not
+measured on its own here.
