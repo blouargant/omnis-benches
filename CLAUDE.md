@@ -193,6 +193,7 @@ tools — keep them in sync if you change the protocol handling.
   egress sidecar, built with **buildx** — absent here, so `prebuild-sidecar.sh`
   builds it with the legacy builder under Harbor's exact tag.
 - Unit tests: `python3 -m unittest discover -s harbor`.
+- Early-stop arms: `STOP_JUDGE=1` (omnis `OMNIS_STOP_JUDGE`), `JUDGE_MODEL=`/`JUDGE_PRICES=` (a `judge` catalogue entry, `stop_judge_model_ref`), `PROMPT=stops` (named early stops in `contract.root`); see `harbor/README.md`.
 
 ## model-probe
 

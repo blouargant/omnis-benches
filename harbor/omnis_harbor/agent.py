@@ -66,13 +66,24 @@ class OmnisOptions(InstalledAgentOptions):
     max_output_tokens: int = Field(default=32768, description="The gateway's output cap for deepseek-v4.1-flash is 32768.")
     tiered: bool = Field(default=False, description="Keep the shipped model tiers (production) instead of one model for every agent; cost priced per agent.")
     shape: str = Field(default="", description="squad-bench/shapes.json arm applied as a user-layer overlay (empty = shipped shape).")
-    prompt_arm: str = Field(default="", description="make_sysconf.PROMPT_ARMS: '' = shipped prompts; concise = short text, no turn ending on an announced action; explore = deliver once every requirement is met; batch = several variants per script, not one call each.")
+    prompt_arm: str = Field(default="", description="make_sysconf.PROMPT_ARMS: '' = shipped prompts; concise = short text, no turn ending on an announced action; explore = deliver once every requirement is met; batch = several variants per script, not one call each; stops = names the four early-stop endings.")
+    stop_judge: bool = Field(default=False, description="Set OMNIS_STOP_JUDGE=1: the unattended auto-continue asks a judge model instead of prose regexes.")
+    judge_model: str = Field(default="", description="Model id of the stop judge (catalogue entry 'judge', stop_judge_model_ref). Empty = omnis falls back to eval_model_ref.")
+    judge_max_output_tokens: int = Field(default=16384)
+    judge_prices: str = Field(default="", description="IN,OUT[,CACHE] $/M for the judge.")
     time_notes: bool = Field(default=True, description="Tell omnis the task's time limit (OMNIS_TURN_MAX_SECONDS, time-left notes). False = no time notes (ablation).")
     timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")
 
 
 def _run(cmd: list[str], **kw) -> str:
     return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw).stdout
+
+
+def _judge(opts: OmnisOptions) -> dict | None:
+    if not opts.judge_model:
+        return None
+    return {"model": opts.judge_model, "max_output_tokens": opts.judge_max_output_tokens,
+            "prices": opts.judge_prices}
 
 
 def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
@@ -86,7 +97,8 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
             model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
             in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price,
             auto_compact_window=opts.auto_compact_window)
-        key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm],
+        key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm,
+                                         opts.judge_model, opts.judge_max_output_tokens, opts.judge_prices],
                                         sort_keys=True).encode()
                              + (ROOT / "make_sysconf.py").read_bytes()
                              + (ROOT.parent / "squad-bench" / "shapes.json").read_bytes()).hexdigest()[:12]
@@ -94,7 +106,7 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
                            f"{'-' + opts.prompt_arm if opts.prompt_arm else ''}-{key}")
         if not (sysconf / "BENCH_VARIANT").exists():
             make_sysconf.build(build_dir / "src.tar", sysconf, opts.variant, models, shape=opts.shape,
-                               prompt_arm=opts.prompt_arm)
+                               prompt_arm=opts.prompt_arm, judge=_judge(opts))
         return build_dir / "omnis", sysconf, version
 
 
@@ -150,6 +162,7 @@ class OmnisAgent(BaseInstalledAgent):
             "OMNIS_UPDATE_CHECK": "false",
             **self._squad_env(),
             **self._time_limit_env(),
+            **({"OMNIS_STOP_JUDGE": "1"} if self.options.stop_judge else {}),
         }
 
     def _squad_env(self) -> dict[str, str]:
@@ -212,7 +225,8 @@ class OmnisAgent(BaseInstalledAgent):
             prices = usage.agent_prices(self._sysconf)
             usd = usage.cost_by_agent(u["agents"], prices, prices.get("coder", (o.in_price, o.out_price, o.cache_price)))
         else:
-            usd = usage.cost(t, o.in_price, o.out_price, o.cache_price)
+            judge = {k: v for k, v in usage.agent_prices(self._sysconf).items() if k == "stop_judge"}
+            usd = usage.cost_by_agent(u["agents"], judge, (o.in_price, o.out_price, o.cache_price))
         context.n_input_tokens = t["prompt"]
         context.n_cache_tokens = t["cached"]
         context.n_output_tokens = t["output"]
@@ -221,7 +235,7 @@ class OmnisAgent(BaseInstalledAgent):
             n_input_tokens=t["prompt"], n_cache_tokens=t["cached"],
             n_output_tokens=t["output"], cost_usd=usd)}
         context.metadata = {
-            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm, "auto_compact_window": o.auto_compact_window,
+            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm, "stop_judge": o.stop_judge, "auto_compact_window": o.auto_compact_window,
             "omnis_version": getattr(self, "_omnis_version", None),
             "model_calls": t["calls"], "tool_calls": u["tool_calls"],
             "agents": u["agents"],

@@ -12,6 +12,9 @@
 #   TIERED=1 (shipped model tiers, priced per agent; -m is then only the label),
 #   SHAPE=<squad-bench/shapes.json arm> (squad-shape overlay in the user layer),
 #   PROMPT=<make_sysconf.PROMPT_ARMS arm> (concise / explore / batch: prompt_overrides.json),
+#   STOP_JUDGE=1 (OMNIS_STOP_JUDGE: a judge model decides unattended early stops),
+#   JUDGE_MODEL=<model id> JUDGE_PRICES=IN,OUT[,CACHE] (the judge's catalogue entry; default
+#   16384 output cap) — PROMPT=stops names the four early-stop endings in the contract,
 #   COMPACT_WINDOW=<tokens> (models.json auto_compact_window: compact earlier),
 #   TIME_NOTES=false (no time-left notes to omnis, ablation),
 #   PROVIDER_URL=<base url> PROVIDER_KEY_VAR=<env var name> (another endpoint, e.g. Verda),
@@ -59,7 +62,7 @@ if [[ "$BENCH" == deepswe ]]; then
   "$HERE/prebuild-sidecar.sh"   # the allowlist sidecar; no-op when buildx exists
 fi
 
-JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
+JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" OMNIS_HARBOR_CACHE="$CACHE"
 set -x
 harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
@@ -68,6 +71,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   --ak "cache_price=$CACHE_PRICE" --ak "context_length=$CONTEXT_LENGTH" \
   ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
   ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
+  ${STOP_JUDGE:+--ak "stop_judge=true"} ${JUDGE_MODEL:+--ak "judge_model=$JUDGE_MODEL"} ${JUDGE_PRICES:+--ak "judge_prices=$JUDGE_PRICES"} \
   ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} ${COMPACT_WINDOW:+--ak "auto_compact_window=$COMPACT_WINDOW"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \
   -m "$MODEL" -k "$ATTEMPTS" -n "$CONCURRENCY" "${NET[@]}" \
