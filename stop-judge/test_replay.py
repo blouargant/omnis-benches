@@ -133,6 +133,24 @@ class JudgeLabel(unittest.TestCase):
         self.assertEqual(replay.parse_label("STOPPED: x")[0], "STOPPED")
         self.assertEqual(replay.parse_label("finished - ok")[0], "FINISHED")
         self.assertEqual(replay.parse_label("???")[0], "")
+        self.assertEqual(replay.parse_label("FINISHED: the agent stopped on a missing credential")[0], "FINISHED")
+        self.assertEqual(replay.parse_label("The run STOPPED early")[0], "")
+
+    def test_judge_failure_retried_and_saved(self):
+        bad = replay.judge(self.out, "/nonexistent/omnis", "/sys/conf")
+        self.assertEqual(bad, 3)
+        recs = replay.load(self.out)
+        self.assertTrue(all(r["ok"] is False for r in recs))
+        self.assertEqual(replay.judge(self.out, str(self.bin), "/sys/conf"), 3)
+        self.assertTrue(all(r["ok"] for r in replay.load(self.out)))
+
+    def test_raw_bytes_reach_judge(self):
+        d = Path(self.t.name) / "jobs" / "j3"
+        mk_trial(Path(self.t.name) / "jobs", "j3", "t__z", "ok", reward="1")
+        (d / "t__z" / "agent" / "omnis.txt").write_bytes(b"caf\xe9 Shall")
+        replay.collect(Path(self.t.name) / "jobs", self.out)
+        rec = [r for r in replay.load(self.out) if r["trial"] == "t__z"][0]
+        self.assertEqual(replay.base64.b64decode(rec["tail_b64"]), b"caf\xe9 Shall")
 
 
 class Report(unittest.TestCase):
@@ -149,6 +167,11 @@ class Report(unittest.TestCase):
         self.assertIn("c__1", md)                              # disagreement regex vs judge
         self.assertIn("d__1", md)
         self.assertNotIn("a__1", md.split("Disagreements")[1])
+        self.assertIn("relaunch flagged", md)
+        recs.append(dict(job="j", trial="e__1", task="e", reward=0.0, relaunches=0, regex="", stopped=False, ok=False, label="STOPPED"))
+        md2 = replay.report(recs)
+        self.assertIn("Judge failures: 1", md2)
+        self.assertIn("| regex | 1 | 1 | 0 | 1 |", md2)
 
 
 if __name__ == "__main__":

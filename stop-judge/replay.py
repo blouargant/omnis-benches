@@ -13,6 +13,7 @@ Every step is resumable: a record that already has the step's field is skipped
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -20,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -84,8 +85,8 @@ def read_reward(verifier: Path):
     return None
 
 
-def tail_text(path: Path) -> str:
-    return path.read_bytes()[-TAIL_BYTES:].decode("utf-8", errors="replace")
+def tail_bytes(path: Path) -> bytes:
+    return path.read_bytes()[-TAIL_BYTES:]
 
 
 def collect(jobs_dir, out) -> list[dict]:
@@ -105,10 +106,12 @@ def collect(jobs_dir, out) -> list[dict]:
                 if m:
                     reasons.append(m.group(1))
         instr = agent / "instruction.md"
+        raw = tail_bytes(omnis_txt)
         rec = {
             "job": trial.parent.name, "trial": trial.name, "task": trial.name.split("__")[0],
             "instruction": instr.read_text(errors="replace") if instr.exists() else "",
-            "text": tail_text(omnis_txt), "reward": reward,
+            "text": raw.decode("utf-8", errors="replace"),
+            "tail_b64": base64.b64encode(raw).decode(), "reward": reward,
             "relaunches": len(reasons), "relaunch_reasons": reasons,
         }
         prev = old.get(_key(rec), {})
@@ -121,10 +124,21 @@ def collect(jobs_dir, out) -> list[dict]:
 # ---------------------------------------------------------------- judge
 
 def _judge_one(rec, omnis, sysconf):
+    try:
+        return _judge_run(rec, omnis, sysconf)
+    except Exception as e:  # timeout, missing binary, OS error: a failed record, retried next run
+        return {"regex": "", "stopped": False, "reason": "error: %s" % e, "ok": False,
+                "prompt_tokens": 0, "output_tokens": 0}
+
+
+def _judge_run(rec, omnis, sysconf):
     with tempfile.TemporaryDirectory() as t:
         tf, xf = Path(t, "task.md"), Path(t, "text.txt")
         tf.write_text(rec["instruction"])
-        xf.write_text(rec["text"])
+        if rec.get("tail_b64"):
+            xf.write_bytes(base64.b64decode(rec["tail_b64"]))
+        else:
+            xf.write_text(rec["text"])
         env = {k: v for k, v in os.environ.items() if k != "OMNIS_CONFIG_PATH"}
         env["OMNIS_SYSTEM_CONFIG_DIR"] = sysconf
         p = subprocess.run([omnis, "judge-stop", "--task", str(tf), "--text", str(xf)],
@@ -141,19 +155,32 @@ def _judge_one(rec, omnis, sysconf):
             "prompt_tokens": 0, "output_tokens": 0}
 
 
-def _fill(path, field, fn, workers):
+def _fill(path, todo_fn, fn, workers, every=10):
     recs = load(path)
-    todo = [r for r in recs if r.get(field) in (None, "")] if field == "label" else [r for r in recs if field not in r]
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-        for r, res in zip(todo, ex.map(fn, todo)):
-            r.update(res)
-    if todo:
-        save(path, recs)
-    return len(todo)
+    todo = [r for r in recs if todo_fn(r)]
+    done = 0
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            futs = {ex.submit(fn, r): r for r in todo}
+            try:
+                for f in as_completed(futs):
+                    futs[f].update(f.result())
+                    done += 1
+                    if done % every == 0:
+                        save(path, recs)
+            except BaseException:
+                for f in futs:
+                    f.cancel()
+                raise
+    finally:
+        if done:
+            save(path, recs)
+    return done
 
 
 def judge(path, omnis, sysconf, workers=4) -> int:
-    return _fill(path, "stopped", lambda r: _judge_one(r, omnis, sysconf), workers)
+    return _fill(path, lambda r: "stopped" not in r or r.get("ok") is False,
+                 lambda r: _judge_one(r, omnis, sysconf), workers)
 
 
 # ---------------------------------------------------------------- label
@@ -166,7 +193,7 @@ def parse_label(reply: str):
 
 
 def chat(base_url, key, model, content, timeout=180) -> str:
-    body = json.dumps({"model": model, "temperature": 0, "max_tokens": 200,
+    body = json.dumps({"model": model, "temperature": 0, "max_tokens": 1000,
                        "messages": [{"role": "user", "content": content}]}).encode()
     req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=body, headers={
         "Content-Type": "application/json", "Authorization": "Bearer " + key})
@@ -183,7 +210,7 @@ def label(path, base_url, key, model, workers=4, chat_fn=chat) -> int:
         except Exception as e:  # keep going; record stays unlabeled-but-marked
             return {"label": "", "label_reason": "error: %s" % e}
         return {"label": lab, "label_reason": why}
-    return _fill(path, "label", one, workers)
+    return _fill(path, lambda r: not r.get("label"), one, workers)
 
 
 # ---------------------------------------------------------------- report
@@ -198,9 +225,12 @@ def _methods(r):
 
 def report(recs) -> str:
     recs = [r for r in recs if r.get("label") in ("STOPPED", "FINISHED")]
+    failed = [r for r in recs if r.get("ok") is False]
+    recs = [r for r in recs if r.get("ok") is not False]
     stopped = [r for r in recs if r["label"] == "STOPPED"]
     lines = ["# Stop judge: replay of Harbor endings", "",
-             "Labelled runs: %d (STOPPED %d, FINISHED %d)." % (len(recs), len(stopped), len(recs) - len(stopped)), "",
+             "Labelled runs: %d (STOPPED %d, FINISHED %d)." % (len(recs), len(stopped), len(recs) - len(stopped)),
+             "Judge failures: %d (excluded from every count below)." % len(failed), "",
              "Reference = the strong-model label. `relaunch` = the shipped regex fired during the run (stderr).", "",
              "| method | flagged | early stops caught | finished runs flagged | early stops missed |",
              "|---|---|---|---|---|"]
@@ -216,7 +246,8 @@ def report(recs) -> str:
                      sum(1 for a, b in both if a == j and b), sum(1 for a, b in both if a == j and not b)))
     lines += ["", "## Reward beside", "", "| group | runs | mean reward |", "|---|---|---|"]
     groups = {"label STOPPED": stopped, "label FINISHED": [r for r in recs if r["label"] == "FINISHED"],
-              "judge flagged": [r for r in recs if r.get("stopped")], "regex flagged": [r for r in recs if r.get("regex")]}
+              "judge flagged": [r for r in recs if r.get("stopped")], "regex flagged": [r for r in recs if r.get("regex")],
+              "relaunch flagged": [r for r in recs if r.get("relaunches", 0) > 0]}
     for name, g in groups.items():
         lines.append("| %s | %d | %s |" % (name, len(g), "%.2f" % (sum(r["reward"] for r in g) / len(g)) if g else "-"))
     dis = [r for r in recs if bool(r.get("stopped")) != bool(r.get("regex")) or
