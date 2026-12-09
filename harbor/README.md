@@ -35,7 +35,10 @@ a higher `max_tokens` made every judge call fail silently) and sets
 judge's calls (agent `stop_judge` in the event log) are counted and billed at
 its own prices. `PROMPT=stops` appends to `contract.root` a paragraph naming the
 four early-stop endings (asking permission, stopping at a milestone, waiting on
-a non-blocking decision, announcing without acting).
+a non-blocking decision, announcing without acting). Since omnis 00cb80f that
+paragraph is shipped (appended when `OMNIS_NON_INTERACTIVE`), so on a newer
+`OMNIS_REF` this arm adds it twice: use `PROMPT=` as the arm with it, or an older
+ref (≤ 7dfcb50) for the baseline without it.
 When the agent runs on `PROVIDER_URL` (e.g. Verda) the judge keeps the gateway:
 `JUDGE_URL` / `JUDGE_KEY_VAR` (default: `OPENAI_BASE_URL` / `OPENAI_API_KEY` from before
 the `PROVIDER_URL` overwrite) give it its own `judge` provider reading
