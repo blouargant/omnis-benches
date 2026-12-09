@@ -75,3 +75,39 @@ fin-saccr run whose summary did not show the file writes.
 more real early stops (12 vs 10 on test, 31 vs 21 overall) but a weak model
 asked "is work left?" keeps reading an unmet requirement as work left. The
 regexes stay; the judge code is kept, unused, behind no switch.
+
+## Stronger judges: High and Premium (2026-12-09)
+
+Same prompt (omnis 1c4ec55), same corpus and split; only the judge model
+changes (`make_sysconf --model`; High needs `--max-output-tokens 16384`, its
+output cap — with 32768 every call failed silently, `ok:false` and no reason,
+see the follow-up below). Prices $/M input / output: DeepSeek 0.63 / 1.89,
+High 0.63 / 3.78, Premium 2.1 / 10.5. Premium is also the labelling model,
+with a different prompt: its agreement with the label is not independent, so
+its disagreements with the regex were read by hand.
+
+| judge | test: caught (of 15) | test: finished flagged (of 83) | all: caught (of 34) | all: finished flagged (of 146) | cost per 1,000 calls |
+|---|---|---|---|---|---|
+| regex | 10 | 2 | 21 | 3 | 0 |
+| DeepSeek v4.1 flash | 12 | 5 | 31 | 11 | $1.16 |
+| High (Qwen 3.5 397B) | 12 | 3 | 23 | 6 | $1.30 |
+| **Premium (Sonnet 5.5)** | **15** | **1** | **34** | **2** | **$6.36** |
+
+Hand reading of Premium's test-half calls the regex did not make: all five
+are real early stops (a sampling run announced and never launched; a final
+review announced and not run; "writing the file directly now" with no file;
+two production-planning runs that wrote no SQL and stopped on a non-blocking
+question). Its one flagged "finished" run is a GAIA trial whose whole tail is
+"saved to /app/AGENT.md", with no answer file — the judge's reading is
+defensible. Premium is ~1,750 input tokens and ~95 output tokens per call,
+about 0.6 cent per unattended end of turn.
+
+**Verdict on the fixed rule:** Premium passes (15 ≥ 10 caught, 1 ≤ 2
+flagged on the held-out half); High fails narrowly (3 > 2); DeepSeek fails.
+So the judge works when it is strong. Using it needs its own model setting:
+the spec used `eval_model_ref`, which is the bench model in Harbor and
+`hosted` in the shipped config — both too weak for this role.
+
+Follow-up found on the way: a judge call that fails (here a `max_tokens`
+above the model's cap) returns `ok:false` with an empty reason; the error
+should be surfaced.
