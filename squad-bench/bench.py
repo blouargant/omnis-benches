@@ -115,6 +115,8 @@ def fresh():
         "status": "error",
         "ttfb_ms": None,
         "token_events": 0,
+        "max_silent_calls": 0,         # longest run of root tool_call frames with no text between
+        "_silent": 0,
         "leader_tools": {},
         "subagent_tools": {},          # agent -> {tool: count}
         "delegations": {},             # agent -> count (leader called it)
@@ -248,8 +250,12 @@ def consume(resp, m, agents, t0, deadline):
             txt = d.get("text") or d.get("message") or ""
             if txt:
                 m["_answer_parts"].append(txt)
+                if txt.strip():
+                    m["_silent"] = 0
         elif ev == "tool_call":
             name = d.get("name") or "?"
+            m["_silent"] += 1
+            m["max_silent_calls"] = max(m["max_silent_calls"], m["_silent"])
             if name in agents:                       # leader delegating to a sub-agent
                 m["delegations"][name] = m["delegations"].get(name, 0) + 1
             else:
@@ -445,7 +451,7 @@ def run_task(base, token, task, agents, deadline, keep, cwd_override):
     m["fetches"] = fetch_count(m)
     m["facts_per_fetch"] = (round(len(m["facts"]["found"]) / m["fetches"], 3)
                             if m["fetches"] else None)
-    for k in ("_answer_parts", "_seq", "_urls", "_base", "_sid", "_token", "_answer_asks"):
+    for k in ("_answer_parts", "_seq", "_silent", "_urls", "_base", "_sid", "_token", "_answer_asks"):
         m.pop(k, None)
     if not keep and sid:
         try:
