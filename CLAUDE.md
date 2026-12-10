@@ -194,6 +194,7 @@ tools — keep them in sync if you change the protocol handling.
   builds it with the legacy builder under Harbor's exact tag.
 - Unit tests: `python3 -m unittest discover -s harbor`.
 - Early-stop arms: `STOP_JUDGE=1` (omnis `OMNIS_STOP_JUDGE`), `JUDGE_MODEL=`/`JUDGE_PRICES=` (a `judge` catalogue entry, `stop_judge_model_ref`), `PROMPT=stops` (named early stops in `contract.root`); see `harbor/README.md`.
+- `readlog.py <trial dirs>`: a model (Sonnet 5.5 via `OPENAI_BASE_URL`, source the root `.env`) reads each trial's `-d` event log and lists what was broken in the environment. It found the planted cause in 12/12 trap trials, where an agent-side `report_problem` tool found 6/12 (`reports/report-problem-2026-12.md`; the tool, `REPORT_PROBLEMS` and the `SABOTAGE` traps stay on branch `feat/report-problem`).
 
 ## model-probe
 
