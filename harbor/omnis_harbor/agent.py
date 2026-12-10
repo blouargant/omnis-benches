@@ -73,6 +73,7 @@ class OmnisOptions(InstalledAgentOptions):
     judge_own_provider: bool = Field(default=False, description="The judge uses its own endpoint: JUDGE_BASE_URL / JUDGE_API_KEY are read from the host environment (values never stored).")
     judge_prices: str = Field(default="", description="IN,OUT[,CACHE] $/M for the judge.")
     time_notes: bool = Field(default=True, description="Tell omnis the task's time limit (OMNIS_TURN_MAX_SECONDS, time-left notes). False = no time notes (ablation).")
+    time_signal: str = Field(default="", description="OMNIS_TIME_SIGNAL value ('continuous' = elapsed time on every model call, idea 4). Empty = omnis default.")
     timeout_multiplier: float = Field(default=1.0, description="Same value as harbor's --agent-timeout-multiplier, so omnis's time-left notes match the real limit (run.sh AGENT_TIMEOUT_MULT sets both).")
 
 
@@ -176,6 +177,7 @@ class OmnisAgent(BaseInstalledAgent):
             **self._squad_env(),
             **self._time_limit_env(),
             **({"OMNIS_STOP_JUDGE": "1"} if self.options.stop_judge else {}),
+            **({"OMNIS_TIME_SIGNAL": self.options.time_signal} if self.options.time_signal else {}),
             **judge_env(self.options),
         }
 
@@ -249,7 +251,7 @@ class OmnisAgent(BaseInstalledAgent):
             n_input_tokens=t["prompt"], n_cache_tokens=t["cached"],
             n_output_tokens=t["output"], cost_usd=usd)}
         context.metadata = {
-            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm, "stop_judge": o.stop_judge, "auto_compact_window": o.auto_compact_window,
+            "harness": "omnis", "variant": o.variant, "tiered": o.tiered, "shape": o.shape, "prompt_arm": o.prompt_arm, "stop_judge": o.stop_judge, "time_signal": o.time_signal, "auto_compact_window": o.auto_compact_window,
             "omnis_version": getattr(self, "_omnis_version", None),
             "model_calls": t["calls"], "tool_calls": u["tool_calls"],
             "agents": u["agents"],

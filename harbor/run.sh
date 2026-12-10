@@ -18,6 +18,7 @@
 #   JUDGE_URL=<base url> JUDGE_KEY_VAR=<env var name> (judge on another endpoint than PROVIDER_URL),
 #   COMPACT_WINDOW=<tokens> (models.json auto_compact_window: compact earlier),
 #   TIME_NOTES=false (no time-left notes to omnis, ablation),
+#   TIME_SIGNAL=continuous (OMNIS_TIME_SIGNAL: elapsed time on every model call, idea 4),
 #   PROVIDER_URL=<base url> PROVIDER_KEY_VAR=<env var name> (another endpoint, e.g. Verda),
 #   AGENT_TIMEOUT_MULT=<f> (scales the tasks' agent time limit, for Harbor and omnis;
 #   TB4 gives 8 h per task).
@@ -74,7 +75,7 @@ if [[ "$BENCH" == deepswe ]]; then
   "$HERE/prebuild-sidecar.sh"   # the allowlist sidecar; no-op when buildx exists
 fi
 
-JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
+JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIME_SIGNAL:+-ts$TIME_SIGNAL}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" OMNIS_HARBOR_CACHE="$CACHE"
 set -x
 harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
@@ -84,7 +85,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
   ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
   ${STOP_JUDGE:+--ak "stop_judge=true"} ${JUDGE_MODEL:+--ak "judge_model=$JUDGE_MODEL"} ${JUDGE_PRICES:+--ak "judge_prices=$JUDGE_PRICES"} ${JUDGE_OWN:+--ak "judge_own_provider=true"} \
-  ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} ${COMPACT_WINDOW:+--ak "auto_compact_window=$COMPACT_WINDOW"} \
+  ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} ${TIME_SIGNAL:+--ak "time_signal=$TIME_SIGNAL"} ${COMPACT_WINDOW:+--ak "auto_compact_window=$COMPACT_WINDOW"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \
   -m "$MODEL" -k "$ATTEMPTS" -n "$CONCURRENCY" "${NET[@]}" \
   -o "$JOBS_DIR" --job-name "$JOB_NAME" -y "$@"

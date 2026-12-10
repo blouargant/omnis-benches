@@ -25,6 +25,8 @@ at its own model; `-m` is then only a label. `SHAPE=<arm>` applies a
 `code_scout`) as an overlay copied into the omnis user layer before the run.
 Example: `TIERED=1 SHAPE=coding-B ./run.sh tb full smoke`.
 
+**Continuous time signal** (idea 4): `TIME_SIGNAL=continuous` passes `OMNIS_TIME_SIGNAL=continuous`, so every model call carries the elapsed time from the first one (default: notes only past half of the limit).
+
 **Stop judge and named stops** (unattended early stops, TB4): `STOP_JUDGE=1`
 passes `OMNIS_STOP_JUDGE=1`, so omnis's CLI auto-continue asks a judge model
 instead of prose regexes. `JUDGE_MODEL=<id>` adds a `judge` entry to the
