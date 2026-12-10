@@ -12,7 +12,7 @@ finds the planted cause in 12/12 trap trials. The tool finds it in 6/12.
 
 ## Setup
 
-- omnis `baddeb1` (branch `feat/report-problem`, named stops already in the
+- omnis `baddeb1` (branch `feat/report-problem`, since deleted; named stops already in the
   unattended contract), Harbor TB4 tasks cargo-flight-dispatch,
   fin-saccr-rwa, production-planning, sound-change-cascade.
 - Verda `deepseek-4-1-flash-1017` for every agent, `AGENT_TIMEOUT_MULT=0.125`.
@@ -96,8 +96,9 @@ also found problems the agents never reported, all real:
 
 ## Decision
 
-- Do not ship `report_problem`. Keep branch `feat/report-problem` unmerged
-  (omnis + omnis-benches) for reference.
+- Do not ship `report_problem`. The branches `feat/report-problem` (omnis +
+  omnis-benches: the tool, the `REPORT_PROBLEMS` option, the `SABOTAGE` traps)
+  were deleted on 2026-12-10; the spec and plan stay in omnis.
 - For "understand afterwards what broke", use approach 3 in the bench
   tooling: run the log reader over a job's trials and group its lines. It
   costs one model call per trial, needs no omnis change, does not touch the
