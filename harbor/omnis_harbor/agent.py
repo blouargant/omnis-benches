@@ -57,6 +57,7 @@ _build_lock = threading.Lock()
 class OmnisOptions(InstalledAgentOptions):
     variant: Literal["full", "lean", "full-noreview", "general", "knowledge", "advised"] = Field(default="full", description="full = shipped Coding squad; full-noreview = full without the reviewer; lean = coder alone, fs+tests; general = router on (non-coding tasks); knowledge = Knowledge squad; advised = adv_lead (+ Sonnet advisors, see advisors / leader_model).")
     advisors: Literal["none", "full", "advice"] = Field(default="none", description="variant advised: none = the leader alone; full = planner, checker and a mentor that acts; advice = same, mentor advises only.")
+    force_resume: bool = Field(default=False, description="variant advised: advisors resume their latest session on every call (agent.json resume: always) and Sonnet caches for 1 h. Needs an omnis ref with that option (bench/forced-resume).")
     leader_model: Literal["deepseek", "sonnet"] = Field(default="deepseek", description="variant advised: the leader's model (deepseek = the bench model on OPENAI_*, sonnet = shipped premium on ADVISOR_*).")
     omnis_ref: str = Field(default="HEAD", description="omnis git ref to build.")
     omnis_repo: str = Field(default=str(ROOT.parent.parent / "omnis"), description="Path to the omnis checkout (read-only: git archive).")
@@ -133,25 +134,27 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
                 _shipped_models(build_dir / "src.tar"), deepseek_model=model, in_price=opts.in_price,
                 out_price=opts.out_price, cache_price=opts.cache_price,
                 context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
-                leader_model=opts.leader_model)
+                leader_model=opts.leader_model, force_resume=opts.force_resume)
         else:
             models = None if opts.tiered else make_sysconf.bench_models(
                 model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
                 in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price,
                 auto_compact_window=opts.auto_compact_window)
         key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm,
-                                         opts.advisors, opts.leader_model,
+                                         opts.advisors, opts.leader_model, opts.force_resume,
                                          opts.judge_model, opts.judge_max_output_tokens, opts.judge_prices, opts.judge_own_provider],
                                         sort_keys=True).encode()
                              + (ROOT / "make_sysconf.py").read_bytes()
                              + (ROOT.parent / "squad-bench" / "shapes.json").read_bytes()).hexdigest()[:12]
-        arm = f"-{opts.advisors}-{opts.leader_model}" if opts.variant == "advised" else ""
+        arm = (f"-{opts.advisors}-{opts.leader_model}{'-resume' if opts.force_resume else ''}"
+               if opts.variant == "advised" else "")
         sysconf = CACHE / (f"sysconf-{opts.variant}{arm}{'-' + opts.shape if opts.shape else ''}"
                            f"{'-' + opts.prompt_arm if opts.prompt_arm else ''}-{key}")
         if not (sysconf / "BENCH_VARIANT").exists():
             make_sysconf.build(build_dir / "src.tar", sysconf, opts.variant, models, shape=opts.shape,
                                prompt_arm=opts.prompt_arm, judge=_judge(opts),
-                               advisors=opts.advisors, leader_model=opts.leader_model)
+                               advisors=opts.advisors, leader_model=opts.leader_model,
+                               force_resume=opts.force_resume)
         return build_dir / "omnis", sysconf, version
 
 
@@ -294,6 +297,7 @@ class OmnisAgent(BaseInstalledAgent):
             "agents": u["agents"],
             "advisors": o.advisors if o.variant == "advised" else None,
             "leader_model": o.leader_model if o.variant == "advised" else None,
+            "force_resume": o.force_resume,
             "cost_by_agent": split, "tool_counts": u["tool_counts"], "advisor_calls": u["advisor_calls"],
         }
         (self.logs_dir / "omnis-usage.json").write_text(json.dumps(

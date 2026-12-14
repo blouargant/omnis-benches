@@ -179,7 +179,7 @@ verify the result.
 
 def advised_models(shipped: dict, *, deepseek_model: str, in_price: float, out_price: float,
                    cache_price: float | None, context_length: int, max_output_tokens: int,
-                   leader_model: str = "deepseek") -> dict:
+                   leader_model: str = "deepseek", force_resume: bool = False) -> dict:
     """Two providers: bench (DeepSeek, OPENAI_* env vars) and advisor (Sonnet on
     the gateway, ADVISOR_* env vars). `sonnet` is the shipped premium entry on
     the advisor provider; every shipped tier is aliased to `deepseek`."""
@@ -188,6 +188,10 @@ def advised_models(shipped: dict, *, deepseek_model: str, in_price: float, out_p
     models = {t: dict(ds) for t in _TIERS}
     models["deepseek"] = dict(ds)
     models["sonnet"] = {**shipped["models"]["premium"], "provider_ref": "advisor"}
+    if force_resume:  # keep the advisors' resumed context cached between calls
+        models["sonnet"]["prompt_cache_ttl"] = "1h"
+        models["sonnet"]["cache_creation_token_price_per_million"] = round(
+            2 * float(models["sonnet"]["input_token_price_per_million"]), 6)  # Anthropic 1h write = 2x input
     return {
         "providers": {"bench": {"kind": "openai_compat", "base_url": "OPENAI_BASE_URL", "api_key": "OPENAI_API_KEY"},
                       "advisor": {"kind": "openai_compat", "base_url": "ADVISOR_BASE_URL",
@@ -200,7 +204,7 @@ def advised_models(shipped: dict, *, deepseek_model: str, in_price: float, out_p
     }
 
 
-def _adv_agents(advisors: str, leader_model: str) -> dict[str, tuple[dict, str]]:
+def _adv_agents(advisors: str, leader_model: str, force_resume: bool = False) -> dict[str, tuple[dict, str]]:
     """name -> (agent.json, instruction.md) for one advised arm."""
     team = advisors != "none"
     lead = {"name": "adv_lead", "description": "Does the task itself, with a shell and file tools.",
@@ -228,6 +232,9 @@ def _adv_agents(advisors: str, leader_model: str) -> dict[str, tuple[dict, str]]
             out["adv_mentor"] = ({**ro, "name": "adv_mentor",
                                   "description": "Returns a worked solution for a hard step. Read-only."},
                                  ADV_MENTOR_ADVICE)
+    if force_resume:
+        for cfg, _ in out.values():
+            cfg["resume"] = "always"
     return {"adv_lead": (lead, instr), **out}
 
 
@@ -432,7 +439,7 @@ def concise_contract(default: str) -> str:
 
 def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: str = "",
           prompt_arm: str = "", judge: dict | None = None, advisors: str = "none",
-          leader_model: str = "deepseek") -> Path:
+          leader_model: str = "deepseek", force_resume: bool = False) -> Path:
     """models None = production tiering (tiered_models of the shipped catalogue).
     shape = a squad-bench/shapes.json arm, written to <out>/overlay/.
     prompt_arm = one of PROMPT_ARMS, written as prompt_overrides.json.
@@ -485,7 +492,7 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
         "defaultMode": "bypassPermissions", "deny": [], "ask": [], "allow": []}})
     _dump(out / "agents.json", patch_agents(_load(out / "agents.json"), variant, advisors))
     if variant == "advised":
-        for name, (cfg, instr) in _adv_agents(advisors, leader_model).items():
+        for name, (cfg, instr) in _adv_agents(advisors, leader_model, force_resume).items():
             d = out / "registry" / "agents" / name
             d.mkdir(parents=True, exist_ok=True)
             _dump(d / "agent.json", cfg)
@@ -505,7 +512,7 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
         instr.write_text(strip_reviewer(instr.read_text()))
     if shape:
         shape_overlay.build_overlay(out, shape_overlay.load_arm(shape), out / "overlay")
-    tag = f"+{advisors}+{leader_model}" if variant == "advised" else ""
+    tag = f"+{advisors}+{leader_model}{'+resume' if force_resume else ''}" if variant == "advised" else ""
     (out / "BENCH_VARIANT").write_text(variant + tag + (f"+{prompt_arm}" if prompt_arm else "") + "\n")
     return out
 

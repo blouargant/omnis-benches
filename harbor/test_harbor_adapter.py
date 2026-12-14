@@ -90,7 +90,7 @@ class UsageTest(unittest.TestCase):
         lines = [am("coder", 1000, 800, 50), am("code_scout", 500, 0, 20), am("coder", 9, 9, 9, partial=True),
                  json.dumps({"event": "before_tool", "payload": {"tool": "Bash"}}), "[12:00] summary line"]
         u = usage.parse_events(lines)
-        self.assertEqual(u["total"], {"calls": 2, "prompt": 1500, "cached": 800, "output": 70})
+        self.assertEqual(u["total"], {"calls": 2, "prompt": 1500, "cached": 800, "output": 70, "created": 0})
         self.assertEqual(u["tool_calls"], 1)
         self.assertEqual(set(u["agents"]), {"coder", "code_scout"})
         # uncached 700 @1 + cached 800 @0.1 + out 70 @2 = 700+80+140 per M
@@ -253,9 +253,9 @@ class TieredTest(unittest.TestCase):
             t = Path(t)
             out = make_sysconf.build(_tiered_tar(t), t / "s", "full", None)
             p = usage.agent_prices(out)
-            self.assertEqual(p["coder"], (2.1, 10.5, 0.21))
-            self.assertEqual(p["code_scout"], (0.2625, 0.525, None))
-            self.assertEqual(p["code_docs"], (2.1, 10.5, 0.21))  # no model_ref: the leader's
+            self.assertEqual(p["coder"], (2.1, 10.5, 0.21, None))
+            self.assertEqual(p["code_scout"], (0.2625, 0.525, None, None))
+            self.assertEqual(p["code_docs"], (2.1, 10.5, 0.21, None))  # no model_ref: the leader's
 
     def test_cost_by_agent_sums_each_agent_at_its_price(self):
         agents = {"coder": {"calls": 1, "prompt": 1_000_000, "cached": 900_000, "output": 100_000},
@@ -354,7 +354,7 @@ class StopJudgeArmsTest(unittest.TestCase):
             out = make_sysconf.build(_arm_tar(t, "x"), t / "s", "full", self.models(),
                                      judge={"model": "jm", "prices": "0.5,1.5"})
             prices = usage.agent_prices(out)
-            self.assertEqual(prices["stop_judge"], (0.5, 1.5, None))
+            self.assertEqual(prices["stop_judge"], (0.5, 1.5, None, None))
         ev = ('{"event":"after_model","payload":{"agent":"stop_judge","response":{"UsageMetadata":'
               '{"promptTokenCount":1000000,"candidatesTokenCount":1000000}}}}')
         u = usage.parse_events([ev])
@@ -473,10 +473,10 @@ class AdvisedTest(unittest.TestCase):
     def test_agent_prices_leaderless_and_sonnet(self):
         with tempfile.TemporaryDirectory() as t:
             s = usage.agent_prices(self.build(Path(t), "none", "sonnet"))
-            self.assertEqual(s["adv_lead"], (2.1, 10.5, 0.21))
+            self.assertEqual(s["adv_lead"], (2.1, 10.5, 0.21, None))
             a = usage.agent_prices(self.build(Path(t), "full", "deepseek"))
-            self.assertEqual(a["adv_lead"], (0.075, 0.3, 0.003))
-            self.assertEqual(a["adv_checker"], (2.1, 10.5, 0.21))
+            self.assertEqual(a["adv_lead"], (0.075, 0.3, 0.003, None))
+            self.assertEqual(a["adv_checker"], (2.1, 10.5, 0.21, None))
 
     def test_eval_model_follows_the_leader(self):
         m = make_sysconf.advised_models(SHIPPED_MODELS, deepseek_model="ds", in_price=0.075, out_price=0.3,
@@ -504,3 +504,36 @@ class AdvisorEnvTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ADVISOR_API_KEY"):
             agent.advisor_env(o, {"ADVISOR_BASE_URL": "u"})
         self.assertEqual(agent.advisor_env(agent.OmnisOptions(variant="full"), env), {})
+
+
+class ForcedResumeTest(unittest.TestCase):
+    def test_resume_arm_marks_advisors_and_sonnet_ttl(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            m = make_sysconf.advised_models(SHIPPED_MODELS, deepseek_model="ds", in_price=0.075, out_price=0.3,
+                                            cache_price=0.003, context_length=229376, max_output_tokens=32768,
+                                            force_resume=True)
+            self.assertEqual(m["models"]["sonnet"]["prompt_cache_ttl"], "1h")
+            self.assertEqual(m["models"]["sonnet"]["cache_creation_token_price_per_million"], 4.2)  # 2 x 2.1
+            out = make_sysconf.build(_tiered_tar(t), t / "s", "advised", m, advisors="full",
+                                     leader_model="deepseek", force_resume=True)
+            for n in ("adv_planner", "adv_checker", "adv_mentor"):
+                self.assertEqual(json.loads((out / "registry/agents" / n / "agent.json").read_text())["resume"], "always")
+            self.assertNotIn("resume", json.loads((out / "registry/agents/adv_lead/agent.json").read_text()))
+            self.assertIn("resume", (out / "BENCH_VARIANT").read_text())
+            self.assertEqual(usage.agent_prices(out)["adv_checker"], (2.1, 10.5, 0.21, 4.2))
+
+    def test_no_resume_leaves_models_unchanged(self):
+        m = _adv_models()
+        self.assertNotIn("prompt_cache_ttl", m["models"]["sonnet"])
+
+    def test_cache_creation_billed_at_its_price(self):
+        rec = {"event": "after_model", "payload": {"agent": "adv_checker", "response": {
+            "UsageMetadata": {"promptTokenCount": 1_000_000, "cachedContentTokenCount": 0, "candidatesTokenCount": 0},
+            "CustomMetadata": {"cache_creation_tokens": 400_000}}}}
+        u = usage.parse_events([json.dumps(rec)])
+        self.assertEqual(u["agents"]["adv_checker"]["created"], 400_000)
+        # 600k uncached @2.1 + 400k written @4.2
+        self.assertAlmostEqual(usage.cost(u["agents"]["adv_checker"], 2.1, 10.5, 0.21, 4.2), 2.94)
+        # no create price: written tokens pay the input price, as before
+        self.assertAlmostEqual(usage.cost(u["agents"]["adv_checker"], 2.1, 10.5, 0.21), 2.1)

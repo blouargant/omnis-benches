@@ -85,23 +85,31 @@ def parse_events(lines) -> dict:
                   "candidatesTokenCount": u.get("candidates_tokens", 0)}
         if not um:
             continue
-        a = per.setdefault(p.get("agent") or "?", {"calls": 0, "prompt": 0, "cached": 0, "output": 0})
+        a = per.setdefault(p.get("agent") or "?", {"calls": 0, "prompt": 0, "cached": 0, "output": 0, "created": 0})
         a["calls"] += 1
         a["prompt"] += int(um.get("promptTokenCount") or 0)
         a["cached"] += int(um.get("cachedContentTokenCount") or 0)
         a["output"] += int(um.get("candidatesTokenCount") or 0)
-    tot = {"calls": 0, "prompt": 0, "cached": 0, "output": 0}
+        cm = resp.get("CustomMetadata") or resp.get("customMetadata") or {}
+        a["created"] += int(cm.get("cache_creation_tokens") or 0) if isinstance(cm, dict) else 0
+    tot = {"calls": 0, "prompt": 0, "cached": 0, "output": 0, "created": 0}
     for a in per.values():
         for k in tot:
-            tot[k] += a[k]
+            tot[k] += a.get(k, 0)
     return {"total": tot, "agents": per, "tool_calls": tools, "tool_counts": counts, "advisor_calls": adv}
 
 
-def cost(t: dict, in_price: float, out_price: float, cache_price: float | None) -> float:
-    """USD for one tally; prices are $ per million tokens."""
+def cost(t: dict, in_price: float, out_price: float, cache_price: float | None,
+         create_price: float | None = None) -> float:
+    """USD for one tally; prices are $ per million tokens. Tokens written to the
+    cache (`created`, part of the uncached prompt) pay create_price instead of
+    the input price when one is given."""
     cp = in_price if cache_price is None else cache_price
     cached = min(t["cached"], t["prompt"])
-    return ((t["prompt"] - cached) * in_price + cached * cp + t["output"] * out_price) / 1e6
+    usd = ((t["prompt"] - cached) * in_price + cached * cp + t["output"] * out_price) / 1e6
+    if create_price is not None:
+        usd += t.get("created", 0) * (create_price - in_price) / 1e6
+    return usd
 
 
 def agent_prices(sysconf: Path) -> dict:
@@ -116,7 +124,8 @@ def agent_prices(sysconf: Path) -> dict:
         m = models.get(ref) or {}
         return (float(m.get("input_token_price_per_million") or 0),
                 float(m.get("output_token_price_per_million") or 0),
-                m.get("cached_input_token_price_per_million"))
+                m.get("cached_input_token_price_per_million"),
+                m.get("cache_creation_token_price_per_million"))
 
     refs = {}
     for f in (sysconf / "registry" / "agents").glob("*/agent.json"):

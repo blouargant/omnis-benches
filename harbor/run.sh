@@ -83,7 +83,7 @@ if [[ "$BENCH" == deepswe ]]; then
   "$HERE/prebuild-sidecar.sh"   # the allowlist sidecar; no-op when buildx exists
 fi
 
-JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${ADVISORS:+-adv$ADVISORS-$LEADER}${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIME_SIGNAL:+-ts$TIME_SIGNAL}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
+JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${ADVISORS:+-adv$ADVISORS-$LEADER}${RESUME:+-resume}${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIME_SIGNAL:+-ts$TIME_SIGNAL}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" OMNIS_HARBOR_CACHE="$CACHE"
 set -x
 harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
@@ -91,7 +91,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   --ak "variant=$VARIANT" --ak "in_price=$IN_PRICE" --ak "out_price=$OUT_PRICE" \
   --ak "cache_price=$CACHE_PRICE" --ak "context_length=$CONTEXT_LENGTH" \
   ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
-  ${ADVISORS:+--ak "advisors=$ADVISORS" --ak "leader_model=$LEADER"} ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
+  ${ADVISORS:+--ak "advisors=$ADVISORS" --ak "leader_model=$LEADER"} ${RESUME:+--ak "force_resume=true"} ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
   ${STOP_JUDGE:+--ak "stop_judge=true"} ${JUDGE_MODEL:+--ak "judge_model=$JUDGE_MODEL"} ${JUDGE_PRICES:+--ak "judge_prices=$JUDGE_PRICES"} ${JUDGE_OWN:+--ak "judge_own_provider=true"} \
   ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} ${TIME_SIGNAL:+--ak "time_signal=$TIME_SIGNAL"} ${COMPACT_WINDOW:+--ak "auto_compact_window=$COMPACT_WINDOW"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \
