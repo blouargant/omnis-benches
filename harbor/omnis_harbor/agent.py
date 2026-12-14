@@ -55,7 +55,9 @@ _build_lock = threading.Lock()
 
 
 class OmnisOptions(InstalledAgentOptions):
-    variant: Literal["full", "lean", "full-noreview", "general", "knowledge"] = Field(default="full", description="full = shipped Coding squad; full-noreview = full without the reviewer; lean = coder alone, fs+tests; general = router on (non-coding tasks); knowledge = Knowledge squad.")
+    variant: Literal["full", "lean", "full-noreview", "general", "knowledge", "advised"] = Field(default="full", description="full = shipped Coding squad; full-noreview = full without the reviewer; lean = coder alone, fs+tests; general = router on (non-coding tasks); knowledge = Knowledge squad; advised = adv_lead (+ Sonnet advisors, see advisors / leader_model).")
+    advisors: Literal["none", "full", "advice"] = Field(default="none", description="variant advised: none = the leader alone; full = planner, checker and a mentor that acts; advice = same, mentor advises only.")
+    leader_model: Literal["deepseek", "sonnet"] = Field(default="deepseek", description="variant advised: the leader's model (deepseek = the bench model on OPENAI_*, sonnet = shipped premium on ADVISOR_*).")
     omnis_ref: str = Field(default="HEAD", description="omnis git ref to build.")
     omnis_repo: str = Field(default=str(ROOT.parent.parent / "omnis"), description="Path to the omnis checkout (read-only: git archive).")
     in_price: float = Field(default=0.0, description="$ per M input tokens.")
@@ -100,6 +102,25 @@ def judge_env(opts: OmnisOptions, environ=None) -> dict[str, str]:
     return {k: environ[k] for k in ("JUDGE_BASE_URL", "JUDGE_API_KEY")}
 
 
+def advisor_env(opts: OmnisOptions, environ=None) -> dict[str, str]:
+    """ADVISOR_BASE_URL / ADVISOR_API_KEY (the gateway, for the Sonnet entry)
+    for the advised variant, from the host env; {} otherwise."""
+    if opts.variant != "advised":
+        return {}
+    environ = os.environ if environ is None else environ
+    keys = ("ADVISOR_BASE_URL", "ADVISOR_API_KEY")
+    missing = [k for k in keys if not environ.get(k)]
+    if missing:
+        raise ValueError(f"variant advised needs {' and '.join(missing)} in the host environment (run.sh sets them from the gateway's OPENAI_*)")
+    return {k: environ[k] for k in keys}
+
+
+def _shipped_models(src_tar: Path) -> dict:
+    import tarfile
+    with tarfile.open(src_tar) as tf:
+        return json.loads(tf.extractfile("config/models.json").read())
+
+
 def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
     """Host side: (omnis binary, sysconf dir, version). Cached by inputs."""
     with _build_lock:
@@ -107,20 +128,29 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
                "OMNIS_HARBOR_CACHE": str(CACHE)}
         build_dir = Path(_run([str(ROOT / "build-omnis.sh")], env=env).strip().splitlines()[-1])
         version = (build_dir / "VERSION").read_text().strip()
-        models = None if opts.tiered else make_sysconf.bench_models(
-            model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
-            in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price,
-            auto_compact_window=opts.auto_compact_window)
+        if opts.variant == "advised":
+            models = make_sysconf.advised_models(
+                _shipped_models(build_dir / "src.tar"), deepseek_model=model, in_price=opts.in_price,
+                out_price=opts.out_price, cache_price=opts.cache_price,
+                context_length=opts.context_length, max_output_tokens=opts.max_output_tokens)
+        else:
+            models = None if opts.tiered else make_sysconf.bench_models(
+                model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
+                in_price=opts.in_price, out_price=opts.out_price, cache_price=opts.cache_price,
+                auto_compact_window=opts.auto_compact_window)
         key = hashlib.sha256(json.dumps([version, opts.variant, models, opts.tiered, opts.shape, opts.prompt_arm,
+                                         opts.advisors, opts.leader_model,
                                          opts.judge_model, opts.judge_max_output_tokens, opts.judge_prices, opts.judge_own_provider],
                                         sort_keys=True).encode()
                              + (ROOT / "make_sysconf.py").read_bytes()
                              + (ROOT.parent / "squad-bench" / "shapes.json").read_bytes()).hexdigest()[:12]
-        sysconf = CACHE / (f"sysconf-{opts.variant}{'-' + opts.shape if opts.shape else ''}"
+        arm = f"-{opts.advisors}-{opts.leader_model}" if opts.variant == "advised" else ""
+        sysconf = CACHE / (f"sysconf-{opts.variant}{arm}{'-' + opts.shape if opts.shape else ''}"
                            f"{'-' + opts.prompt_arm if opts.prompt_arm else ''}-{key}")
         if not (sysconf / "BENCH_VARIANT").exists():
             make_sysconf.build(build_dir / "src.tar", sysconf, opts.variant, models, shape=opts.shape,
-                               prompt_arm=opts.prompt_arm, judge=_judge(opts))
+                               prompt_arm=opts.prompt_arm, judge=_judge(opts),
+                               advisors=opts.advisors, leader_model=opts.leader_model)
         return build_dir / "omnis", sysconf, version
 
 
@@ -179,6 +209,7 @@ class OmnisAgent(BaseInstalledAgent):
             **({"OMNIS_STOP_JUDGE": "1"} if self.options.stop_judge else {}),
             **({"OMNIS_TIME_SIGNAL": self.options.time_signal} if self.options.time_signal else {}),
             **judge_env(self.options),
+            **advisor_env(self.options),
         }
 
     def _squad_env(self) -> dict[str, str]:
@@ -186,6 +217,8 @@ class OmnisAgent(BaseInstalledAgent):
         and the web-search key for the non-coding variants (host env SERPER_KEY,
         forwarded only when set; omnis then falls back to DuckDuckGo)."""
         v = self.options.variant
+        if v == "advised":
+            return {"OMNIS_START_SQUAD": "advised"}
         if v in make_sysconf.CODING_VARIANTS:
             return {"OMNIS_START_SQUAD": "coding"}
         env = {"OMNIS_START_SQUAD": "knowledge"} if v == "knowledge" else {}
@@ -237,12 +270,15 @@ class OmnisAgent(BaseInstalledAgent):
         u = usage.parse_dir(self.logs_dir / "omnis-home")
         t = u["total"]
         o = self.options
-        if o.tiered:
+        if o.tiered or o.variant == "advised":
             prices = usage.agent_prices(self._sysconf)
-            usd = usage.cost_by_agent(u["agents"], prices, prices.get("coder", (o.in_price, o.out_price, o.cache_price)))
+            lead = "adv_lead" if o.variant == "advised" else "coder"
+            default = prices.get(lead, (o.in_price, o.out_price, o.cache_price))
         else:
-            judge = {k: v for k, v in usage.agent_prices(self._sysconf).items() if k == "stop_judge"}
-            usd = usage.cost_by_agent(u["agents"], judge, (o.in_price, o.out_price, o.cache_price))
+            prices = {k: v for k, v in usage.agent_prices(self._sysconf).items() if k == "stop_judge"}
+            default = (o.in_price, o.out_price, o.cache_price)
+        split = usage.cost_split(u["agents"], prices, default)
+        usd = sum(split.values())
         context.n_input_tokens = t["prompt"]
         context.n_cache_tokens = t["cached"]
         context.n_output_tokens = t["output"]
@@ -255,6 +291,9 @@ class OmnisAgent(BaseInstalledAgent):
             "omnis_version": getattr(self, "_omnis_version", None),
             "model_calls": t["calls"], "tool_calls": u["tool_calls"],
             "agents": u["agents"],
+            "advisors": o.advisors if o.variant == "advised" else None,
+            "leader_model": o.leader_model if o.variant == "advised" else None,
+            "cost_by_agent": split, "tool_counts": u["tool_counts"], "advisor_calls": u["advisor_calls"],
         }
         (self.logs_dir / "omnis-usage.json").write_text(json.dumps(
             {**u, "cost_usd": usd, "variant": o.variant}, indent=2))

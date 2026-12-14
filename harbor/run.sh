@@ -2,7 +2,7 @@
 # Run omnis under Harbor on Terminal-Bench 2.1 / DeepSWE v1.1, Harness
 # Leaderboard style (pinned task commits, same model for every agent, k attempts).
 #
-#   ./run.sh <tb|tb4|deepswe|gaia|dabstep> <full|lean|full-noreview|general|knowledge> [subset] [extra harbor args...]
+#   ./run.sh <tb|tb4|deepswe|gaia|dabstep> <full|lean|full-noreview|general|knowledge|advised> [subset] [extra harbor args...]
 #
 # subset: smoke (the leaderboard's 3-task smoke subset, default) | pilot |
 #         full | a comma list of task names.
@@ -27,8 +27,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-BENCH="${1:?usage: run.sh <tb|tb4|deepswe|gaia|dabstep> <full|lean|full-noreview|general|knowledge> [subset] [harbor args...]}"
-VARIANT="${2:?variant full|lean|full-noreview|general|knowledge}"
+BENCH="${1:?usage: run.sh <tb|tb4|deepswe|gaia|dabstep> <full|lean|full-noreview|general|knowledge|advised> [subset] [harbor args...]}"
+VARIANT="${2:?variant full|lean|full-noreview|general|knowledge|advised}"
 SUBSET="${3:-smoke}"
 shift $(( $# >= 3 ? 3 : $# ))
 
@@ -43,6 +43,14 @@ if [[ -n "${JUDGE_MODEL:-}" && ( -n "${JUDGE_URL:-}" || -n "${PROVIDER_URL:-}" )
   if [[ -n "${JUDGE_KEY_VAR:-}" ]]; then export JUDGE_API_KEY="${!JUDGE_KEY_VAR:?JUDGE_KEY_VAR must name a set env var}"
   else export JUDGE_API_KEY="${OPENAI_API_KEY:?OPENAI_API_KEY missing for the judge}"; fi
   JUDGE_OWN=1
+fi
+# Variant advised (DeepSeek leader + Sonnet advisors): the Sonnet entry reads the
+# gateway from ADVISOR_BASE_URL / ADVISOR_API_KEY, taken from OPENAI_* BEFORE
+# PROVIDER_URL overwrites them. ADVISORS=none|full|advice, LEADER=deepseek|sonnet.
+if [[ "$VARIANT" == advised ]]; then
+  export ADVISOR_BASE_URL="${OPENAI_BASE_URL:?OPENAI_BASE_URL missing for the advisors}"
+  export ADVISOR_API_KEY="${OPENAI_API_KEY:?OPENAI_API_KEY missing for the advisors}"
+  ADVISORS="${ADVISORS:-none}"; LEADER="${LEADER:-deepseek}"
 fi
 # Another OpenAI-compatible provider (e.g. Verda): PROVIDER_URL + the NAME of the
 # env var holding its key (PROVIDER_KEY_VAR=VERDA_KEY), so the key stays off argv.
@@ -75,7 +83,7 @@ if [[ "$BENCH" == deepswe ]]; then
   "$HERE/prebuild-sidecar.sh"   # the allowlist sidecar; no-op when buildx exists
 fi
 
-JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIME_SIGNAL:+-ts$TIME_SIGNAL}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
+JOB_NAME="${JOB_NAME:-$BENCH-$VARIANT${ADVISORS:+-adv$ADVISORS-$LEADER}${SHAPE:+-$SHAPE}${PROMPT:+-$PROMPT}${STOP_JUDGE:+-judge}${COMPACT_WINDOW:+-cw$COMPACT_WINDOW}${TIME_SIGNAL:+-ts$TIME_SIGNAL}${TIERED:+-tiered}-$SUBSET-$(date +%Y%m%d-%H%M%S)}"
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" OMNIS_HARBOR_CACHE="$CACHE"
 set -x
 harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
@@ -83,7 +91,7 @@ harbor run -p "$TASKS_DIR" "${INCLUDE[@]}" \
   --ak "variant=$VARIANT" --ak "in_price=$IN_PRICE" --ak "out_price=$OUT_PRICE" \
   --ak "cache_price=$CACHE_PRICE" --ak "context_length=$CONTEXT_LENGTH" \
   ${AGENT_TIMEOUT_MULT:+--agent-timeout-multiplier "$AGENT_TIMEOUT_MULT" --ak "timeout_multiplier=$AGENT_TIMEOUT_MULT"} \
-  ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
+  ${ADVISORS:+--ak "advisors=$ADVISORS" --ak "leader_model=$LEADER"} ${TIERED:+--ak "tiered=true"} ${SHAPE:+--ak "shape=$SHAPE"} ${PROMPT:+--ak "prompt_arm=$PROMPT"} \
   ${STOP_JUDGE:+--ak "stop_judge=true"} ${JUDGE_MODEL:+--ak "judge_model=$JUDGE_MODEL"} ${JUDGE_PRICES:+--ak "judge_prices=$JUDGE_PRICES"} ${JUDGE_OWN:+--ak "judge_own_provider=true"} \
   ${TIME_NOTES:+--ak "time_notes=$TIME_NOTES"} ${TIME_SIGNAL:+--ak "time_signal=$TIME_SIGNAL"} ${COMPACT_WINDOW:+--ak "auto_compact_window=$COMPACT_WINDOW"} \
   ${OMNIS_REF:+--ak "omnis_ref=$OMNIS_REF"} ${OMNIS_REPO:+--ak "omnis_repo=$OMNIS_REPO"} \

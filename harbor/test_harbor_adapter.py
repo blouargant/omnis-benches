@@ -459,3 +459,17 @@ class AdvisedTest(unittest.TestCase):
                 self.build(Path(t), "x", "deepseek")
             with self.assertRaises(ValueError):
                 self.build(Path(t), "full", "gpt")
+
+
+class AdvisorEnvTest(unittest.TestCase):
+    def test_advisor_env_required_for_advised(self):
+        try:
+            from omnis_harbor import agent
+        except ImportError:
+            self.skipTest("harbor not installed")
+        o = agent.OmnisOptions(variant="advised", advisors="full", leader_model="deepseek")
+        env = {"ADVISOR_BASE_URL": "u", "ADVISOR_API_KEY": "k"}
+        self.assertEqual(agent.advisor_env(o, env), env)
+        with self.assertRaisesRegex(ValueError, "ADVISOR_API_KEY"):
+            agent.advisor_env(o, {"ADVISOR_BASE_URL": "u"})
+        self.assertEqual(agent.advisor_env(agent.OmnisOptions(variant="full"), env), {})
