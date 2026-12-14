@@ -98,6 +98,27 @@ class UsageTest(unittest.TestCase):
         self.assertAlmostEqual(usage.cost(u["total"], 1, 2, None), 1640 / 1e6)
 
 
+class AdvisorUsageTest(unittest.TestCase):
+    def test_tool_counts_and_advisor_offsets(self):
+        lines = [json.dumps({"timestamp": "2026-12-14T10:00:00Z", "event": "run_start", "payload": {}}),
+                 json.dumps({"timestamp": "2026-12-14T10:00:10Z", "event": "before_tool", "payload": {"tool": "adv_planner"}}),
+                 json.dumps({"timestamp": "2026-12-14T10:00:20.5Z", "event": "before_tool", "payload": {"tool": "Bash"}}),
+                 json.dumps({"timestamp": "2026-12-14T10:00:30Z", "event": "before_tool", "payload": {"tool": "adv_lead"}})]
+        u = usage.parse_events(lines)
+        self.assertEqual(u["tool_counts"], {"adv_planner": 1, "Bash": 1, "adv_lead": 1})
+        self.assertEqual(u["advisor_calls"], {"adv_planner": [10.0]})
+        self.assertEqual(u["tool_calls"], 3)
+
+    def test_cost_split_sums_to_cost_by_agent(self):
+        agents = {"adv_lead": {"calls": 1, "prompt": 1_000_000, "cached": 0, "output": 0},
+                  "adv_checker": {"calls": 1, "prompt": 1_000_000, "cached": 0, "output": 0}}
+        prices = {"adv_lead": (0.075, 0.3, 0.003), "adv_checker": (2.1, 10.5, 0.21)}
+        split = usage.cost_split(agents, prices, (9, 9, 9))
+        self.assertEqual(set(split), {"adv_lead", "adv_checker"})
+        self.assertAlmostEqual(split["adv_checker"], 2.1)
+        self.assertAlmostEqual(sum(split.values()), usage.cost_by_agent(agents, prices, (9, 9, 9)))
+
+
 class SummarizeTest(unittest.TestCase):
     def test_infra_error_is_not_a_fail(self):
         ok = {"task_name": "a", "verifier_result": {"rewards": {"reward": 1.0}},
