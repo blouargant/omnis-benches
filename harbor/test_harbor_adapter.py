@@ -130,6 +130,29 @@ class SummarizeTest(unittest.TestCase):
         self.assertEqual((t["scored"], t["resolved"], t["infra_errors"]), (2, 1, 1))
         self.assertAlmostEqual(t["cost_per_resolved"], 0.4)
 
+    def _adv(self, calls):
+        meta = {"variant": "advised", "advisors": "full", "leader_model": "deepseek",
+                "cost_by_agent": {"adv_lead": 0.1, "adv_planner": 0.5, "adv_checker": 0.25},
+                "tool_counts": {"Bash": 4, **calls}}
+        return {"task_name": "a", "verifier_result": {"rewards": {"reward": 0.0}},
+                "agent_result": {"cost_usd": 0.85, "metadata": meta}}
+
+    def test_advised_row_splits_cost_and_counts_calls(self):
+        r = summarize.trial_row(self._adv({"adv_planner": 1, "adv_checker": 2}))
+        self.assertAlmostEqual(r["lead_usd"], 0.1)
+        self.assertAlmostEqual(r["advisors_usd"], 0.75)
+        self.assertEqual(r["adv_calls"], {"planner": 1, "checker": 2, "mentor": 0})
+        t = summarize.totals([r, r])
+        self.assertAlmostEqual(t["advisors_usd"], 1.5)
+        self.assertEqual(t["adv_calls"], {"planner": 2, "checker": 4, "mentor": 0})
+
+    def test_advised_row_with_no_advisor_call_shows_zeros(self):
+        r = summarize.trial_row(self._adv({}))
+        self.assertEqual(r["adv_calls"], {"planner": 0, "checker": 0, "mentor": 0})
+        plain = summarize.trial_row({"task_name": "b", "agent_result": {"metadata": {"variant": "full"}}})
+        self.assertIsNone(plain["adv_calls"])
+        self.assertIsNone(plain["advisors_usd"])
+
     def test_checks_counts_nested_criteria_without_meta(self):
         details = {"reward": {"kind": "group", "components": [{"detail": {"criteria": [
             {"name": "pytest_completed_successfully", "value": 0.0},
