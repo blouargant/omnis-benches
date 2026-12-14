@@ -351,3 +351,90 @@ class JudgeOwnProviderTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             agent.judge_env(o, {})
         self.assertEqual(agent.judge_env(agent.OmnisOptions(judge_model="jm"), env), {})
+
+
+def _adv_models():
+    return make_sysconf.advised_models(SHIPPED_MODELS, deepseek_model="ds", in_price=0.075, out_price=0.3,
+                                       cache_price=0.003, context_length=229376, max_output_tokens=32768)
+
+
+class AdvisedTest(unittest.TestCase):
+    def build(self, t, advisors, leader_model):
+        return make_sysconf.build(_tiered_tar(t), t / f"s-{advisors}-{leader_model}", "advised", _adv_models(),
+                                  advisors=advisors, leader_model=leader_model)
+
+    def agent(self, out, name):
+        return json.loads((out / "registry/agents" / name / "agent.json").read_text())
+
+    def test_models_two_providers_no_secret_no_override(self):
+        m = _adv_models()
+        self.assertEqual(m["providers"]["advisor"], {"kind": "openai_compat", "base_url": "ADVISOR_BASE_URL",
+                                                     "api_key": "ADVISOR_API_KEY"})
+        self.assertEqual(m["providers"]["bench"]["api_key"], "OPENAI_API_KEY")
+        self.assertEqual(m["models"]["sonnet"], {**SHIPPED_MODELS["models"]["premium"], "provider_ref": "advisor"})
+        self.assertEqual(m["models"]["deepseek"]["provider_ref"], "bench")
+        self.assertEqual(m["models"]["deepseek"]["cached_input_token_price_per_million"], 0.003)
+        self.assertEqual(m["models"]["premium"]["model"], "ds")  # every tier -> deepseek
+        self.assertFalse(m["override_model_enabled"])
+        self.assertEqual((m["override_model_ref"], m["embed_model_ref"], m["eval_model_ref"]), ("", "", "deepseek"))
+
+    def test_arm_A_squad_and_agents(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = self.build(Path(t), "full", "deepseek")
+            a = json.loads((out / "agents.json").read_text())
+            self.assertEqual((a["router_squad"], a["start_squad"]), ("none", "advised"))
+            sq = [s for s in a["squads"] if s["name"] == "Advised"][0]
+            self.assertEqual(sq, {"name": "Advised", "leader": "adv_lead",
+                                  "members": ["adv_planner", "adv_checker", "adv_mentor"]})
+            for n in ("adv_lead", "adv_planner", "adv_checker", "adv_mentor"):
+                self.assertIn(n, a["agents"])
+            lead = self.agent(out, "adv_lead")
+            self.assertEqual((lead["model_ref"], lead["leader"]), ("deepseek", True))
+            self.assertEqual(lead["tools"], ["fs", "planning", "bg", "tests"])
+            for n in ("adv_planner", "adv_checker", "adv_mentor"):
+                self.assertIn(n, lead["turn_reminder"])
+                self.assertIn(n, (out / "registry/agents/adv_lead/instruction.md").read_text())
+            for n in ("adv_planner", "adv_checker"):
+                c = self.agent(out, n)
+                self.assertEqual((c["model_ref"], c["read_only"], c["tools"]), ("sonnet", True, ["fs"]))
+            m = self.agent(out, "adv_mentor")
+            self.assertEqual((m["model_ref"], m["tools"]), ("sonnet", ["fs", "bg", "tests"]))
+            self.assertFalse(m.get("read_only", False))
+            self.assertEqual((out / "BENCH_VARIANT").read_text().strip(), "advised+full+deepseek")
+
+    def test_arm_Aprime_mentor_is_read_only(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = self.build(Path(t), "advice", "deepseek")
+            m = self.agent(out, "adv_mentor")
+            self.assertEqual((m["read_only"], m["tools"]), (True, ["fs"]))
+            self.assertIn("yourself", self.agent(out, "adv_lead")["turn_reminder"])
+
+    def test_arms_S_and_D_are_alone_and_never_name_advisors(self):
+        with tempfile.TemporaryDirectory() as t:
+            for lm in ("sonnet", "deepseek"):
+                out = self.build(Path(t), "none", lm)
+                a = json.loads((out / "agents.json").read_text())
+                sq = [s for s in a["squads"] if s["name"] == "Advised"][0]
+                self.assertEqual((sq["leader"], sq["members"]), ("none", ["adv_lead"]))
+                lead = self.agent(out, "adv_lead")
+                self.assertEqual((lead["model_ref"], lead["leader"]), (lm, False))
+                self.assertNotIn("turn_reminder", lead)
+                self.assertNotIn("adv_", (out / "registry/agents/adv_lead/instruction.md").read_text())
+                for n in ("adv_planner", "adv_checker", "adv_mentor"):
+                    self.assertNotIn(n, a["agents"])
+                    self.assertFalse((out / "registry/agents" / n).exists())
+
+    def test_agent_prices_leaderless_and_sonnet(self):
+        with tempfile.TemporaryDirectory() as t:
+            s = usage.agent_prices(self.build(Path(t), "none", "sonnet"))
+            self.assertEqual(s["adv_lead"], (2.1, 10.5, 0.21))
+            a = usage.agent_prices(self.build(Path(t), "full", "deepseek"))
+            self.assertEqual(a["adv_lead"], (0.075, 0.3, 0.003))
+            self.assertEqual(a["adv_checker"], (2.1, 10.5, 0.21))
+
+    def test_bad_arm_rejected(self):
+        with tempfile.TemporaryDirectory() as t:
+            with self.assertRaises(ValueError):
+                self.build(Path(t), "x", "deepseek")
+            with self.assertRaises(ValueError):
+                self.build(Path(t), "full", "gpt")
