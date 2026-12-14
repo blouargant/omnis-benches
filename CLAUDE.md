@@ -196,6 +196,7 @@ tools — keep them in sync if you change the protocol handling.
 - Unit tests: `python3 -m unittest discover -s harbor`.
 - Early-stop arms: `STOP_JUDGE=1` (omnis `OMNIS_STOP_JUDGE`), `JUDGE_MODEL=`/`JUDGE_PRICES=` (a `judge` catalogue entry, `stop_judge_model_ref`), `PROMPT=stops` (named early stops in `contract.root`); see `harbor/README.md`.
 - `readlog.py <trial dirs>`: a model (Sonnet 5.5 via `OPENAI_BASE_URL`, source the root `.env`) reads each trial's `-d` event log and lists what was broken in the environment. It found the planted cause in 12/12 trap trials, where an agent-side `report_problem` tool found 6/12 (`reports/report-problem-2026-12.md`; the tool and the traps were not kept).
+- Variant `advised` (`ADVISORS=none|full|advice`, `LEADER=deepseek|sonnet`): one leader `adv_lead`, optionally with Sonnet advisors `adv_planner`/`adv_checker`/`adv_mentor`; two providers (`OPENAI_*` for the bench model, `ADVISOR_*` = the gateway, set by `run.sh`). Measured on TB4 2026-12-14: advisors lift DeepSeek to ~Sonnet quality (84–86 % vs 88 %) but cost 78–93 % of Sonnet alone — no ship (`reports/advised-leader-tb4-2026-12.md`). Tests: run with Harbor's python (`~/.local/share/uv/tools/harbor/bin/python -m unittest discover -s harbor`) or the agent.py tests are skipped.
 
 ## model-probe
 
