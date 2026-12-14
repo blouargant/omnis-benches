@@ -87,6 +87,33 @@ up to 32 GB of RAM. The `smoke` subset holds 5 single-container, CPU-only,
 time limit (`OMNIS_TURN_MAX_SECONDS`) follows it. `AGENT_TIMEOUT_MULT=0.125`
 caps TB4 tasks at 1 h; results are then not comparable to the leaderboard.
 
+## Advised leader (`advised`): DeepSeek leader + Sonnet advisors
+
+`./run.sh tb4 advised <subset>` runs one leader, `adv_lead`, with the knobs
+`ADVISORS=none|full|advice` and `LEADER=deepseek|sonnet` (design:
+`docs/superpowers/specs/2026-12-14-advised-leader-design.md`).
+
+| Arm | `LEADER` | `ADVISORS` | What runs |
+|---|---|---|---|
+| S | `sonnet` | `none` | `adv_lead` alone on Sonnet 5.5 (shipped `premium`, profile light) |
+| D | `deepseek` | `none` | `adv_lead` alone on the bench model |
+| A | `deepseek` | `full` | + `adv_planner`, `adv_checker` (read-only) and `adv_mentor` (acts), all on Sonnet |
+| A′ | `deepseek` | `advice` | same, `adv_mentor` read-only: it advises, the leader applies |
+
+`models.json` has two providers: `bench` (the bench model, `OPENAI_*`, i.e.
+`PROVIDER_URL` when set) and `advisor` (Sonnet on the gateway, read from
+`ADVISOR_BASE_URL` / `ADVISOR_API_KEY`, which `run.sh` copies from the
+gateway's `OPENAI_*` before `PROVIDER_URL` overwrites them). Every agent is
+priced at its own model; `summarize.py` adds the column `adv p/c/m` (advisor
+calls) and the totals `lead_usd` / `advisors_usd`.
+
+```bash
+PROVIDER_URL=https://inference.verda.com/v1 PROVIDER_KEY_VAR=VERDA_KEY \
+MODEL=openai/deepseek-4-1-flash-1017 IN_PRICE=0.075 OUT_PRICE=0.3 CACHE_PRICE=0.003 \
+AGENT_TIMEOUT_MULT=0.125 ADVISORS=full LEADER=deepseek \
+./run.sh tb4 advised cargo-flight-dispatch,fin-saccr-rwa,production-planning,sound-change-cascade
+```
+
 ## How it maps onto the leaderboard's method
 
 The leaderboard installs each harness as a Harbor *installed agent*
