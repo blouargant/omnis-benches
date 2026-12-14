@@ -149,6 +149,8 @@ class SummarizeTest(unittest.TestCase):
     def test_advised_row_with_no_advisor_call_shows_zeros(self):
         r = summarize.trial_row(self._adv({}))
         self.assertEqual(r["adv_calls"], {"planner": 0, "checker": 0, "mentor": 0})
+        self.assertEqual((r["advisors"], r["leader_model"]), ("full", "deepseek"))
+        self.assertEqual(summarize.totals([r, summarize.trial_row(self._adv({"adv_checker": 1}))])["trials_without_advisor"], 1)
         plain = summarize.trial_row({"task_name": "b", "agent_result": {"metadata": {"variant": "full"}}})
         self.assertIsNone(plain["adv_calls"])
         self.assertIsNone(plain["advisors_usd"])
@@ -475,6 +477,12 @@ class AdvisedTest(unittest.TestCase):
             a = usage.agent_prices(self.build(Path(t), "full", "deepseek"))
             self.assertEqual(a["adv_lead"], (0.075, 0.3, 0.003))
             self.assertEqual(a["adv_checker"], (2.1, 10.5, 0.21))
+
+    def test_eval_model_follows_the_leader(self):
+        m = make_sysconf.advised_models(SHIPPED_MODELS, deepseek_model="ds", in_price=0.075, out_price=0.3,
+                                        cache_price=0.003, context_length=229376, max_output_tokens=32768,
+                                        leader_model="sonnet")
+        self.assertEqual(m["eval_model_ref"], "sonnet")
 
     def test_bad_arm_rejected(self):
         with tempfile.TemporaryDirectory() as t:

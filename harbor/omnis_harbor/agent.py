@@ -132,7 +132,8 @@ def prepare(opts: OmnisOptions, model: str) -> tuple[Path, Path, str]:
             models = make_sysconf.advised_models(
                 _shipped_models(build_dir / "src.tar"), deepseek_model=model, in_price=opts.in_price,
                 out_price=opts.out_price, cache_price=opts.cache_price,
-                context_length=opts.context_length, max_output_tokens=opts.max_output_tokens)
+                context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,
+                leader_model=opts.leader_model)
         else:
             models = None if opts.tiered else make_sysconf.bench_models(
                 model, context_length=opts.context_length, max_output_tokens=opts.max_output_tokens,

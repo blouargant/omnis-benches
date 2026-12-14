@@ -92,6 +92,7 @@ def trial_row(result: dict, trial_dir: Path | None = None) -> dict:
         "out_tok": ar.get("n_output_tokens"),
         "cost_usd": ar.get("cost_usd"),
         "lead_usd": lead_usd, "advisors_usd": advisors_usd, "adv_calls": adv_calls,
+        "advisors": meta.get("advisors"), "leader_model": meta.get("leader_model"),
         "model_calls": meta.get("model_calls"),
         "tool_calls": meta.get("tool_calls"),
         "agents": sorted((meta.get("agents") or {}).keys()),
@@ -128,6 +129,8 @@ def totals(rows: list[dict]) -> dict:
         "lead_usd": sum(r.get("lead_usd") or 0 for r in scored),
         "advisors_usd": sum(r.get("advisors_usd") or 0 for r in scored),
         "adv_calls": {a: sum((r.get("adv_calls") or {}).get(a, 0) for r in scored) for a in _ADVISORS},
+        "trials_without_advisor": sum(1 for r in scored if r.get("adv_calls") is not None
+                                      and not any(r["adv_calls"].values())),
     }
 
 

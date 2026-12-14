@@ -178,7 +178,8 @@ verify the result.
 
 
 def advised_models(shipped: dict, *, deepseek_model: str, in_price: float, out_price: float,
-                   cache_price: float | None, context_length: int, max_output_tokens: int) -> dict:
+                   cache_price: float | None, context_length: int, max_output_tokens: int,
+                   leader_model: str = "deepseek") -> dict:
     """Two providers: bench (DeepSeek, OPENAI_* env vars) and advisor (Sonnet on
     the gateway, ADVISOR_* env vars). `sonnet` is the shipped premium entry on
     the advisor provider; every shipped tier is aliased to `deepseek`."""
@@ -193,7 +194,7 @@ def advised_models(shipped: dict, *, deepseek_model: str, in_price: float, out_p
                                   "api_key": "ADVISOR_API_KEY"}},
         "models": models,
         "embed_model_ref": "",
-        "eval_model_ref": "deepseek",
+        "eval_model_ref": leader_model,  # so arm S never calls the bench model
         "override_model_ref": "",
         "override_model_enabled": False,
     }
