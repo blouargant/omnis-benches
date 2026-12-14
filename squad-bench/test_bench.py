@@ -1520,3 +1520,26 @@ class TestTopLevelPatchAndEnvExpansion(unittest.TestCase):
         with mock.patch.dict(os.environ, {"TOKOPT_DIR": "/srv/fx"}):
             cwd, tmp = bench.prepare_cwd({"id": "t", "cwd": "${TOKOPT_DIR}/gofail"}, None)
         self.assertEqual((cwd, tmp), ("/srv/fx/gofail", None))
+
+
+class TestAskRules(unittest.TestCase):
+    RULES = [
+        {"match": "(?i)allow .* call\\?", "choice": "^Allow once"},
+        {"match": "(?i)supprim|delete", "choice": "(?i)^(oui|yes)"},
+    ]
+
+    def test_ask_answers_rule_selects_choice(self):
+        d = {"prompt": "Supprimer ws-min-cpu ?", "choices": ["Non, annuler", "Oui, supprimer"]}
+        self.assertEqual(bench.pick_ask_answer(self.RULES, d), {"selected": ["Oui, supprimer"]})
+
+    def test_unmatched_question_gets_no_answer(self):
+        d = {"prompt": "Quelle couleur ?", "choices": ["rouge", "bleu"]}
+        self.assertIsNone(bench.pick_ask_answer(self.RULES, d))
+
+    def test_permission_card_counted(self):
+        card = {"prompt": "**Allow `mcp__ws__delete_workspace` call?**",
+                "choices": ["Deny", "Allow once (this call)", "Allow all x this session",
+                            "Allow in this project", "Allow always"]}
+        self.assertTrue(bench.is_permission_card(card))
+        self.assertFalse(bench.is_permission_card({"prompt": "Oui ?", "choices": ["Oui", "Non"]}))
+        self.assertEqual(bench.pick_ask_answer(self.RULES, card), {"selected": ["Allow once (this call)"]})
