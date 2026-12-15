@@ -159,6 +159,12 @@ def note_model(m, u):
         + (u.get("output_tokens") or 0) * outp, 6)
 
 
+def _note_authorizes(m, name, args):
+    """Count AskUserQuestion calls that named the call their yes authorizes."""
+    if name == "AskUserQuestion" and isinstance(args, dict) and args.get("authorizes"):
+        m["authorizes_set"] = m.get("authorizes_set", 0) + 1
+
+
 def _note_url(m, args):
     """Record a URL a tool was asked to fetch, so source coverage can be
     compared across variants. Answers barely cite URLs (0/0/1 across the DS7
@@ -168,6 +174,28 @@ def _note_url(m, args):
     u = args.get("url") or args.get("URL")
     if isinstance(u, str) and u.startswith(("http://", "https://")):
         m["_urls"].add(u)
+
+
+PERMISSION_CARD_CHOICE = "Allow once (this call)"
+
+
+def is_permission_card(d):
+    """An omnis permission card (as opposed to the agent's own question)."""
+    return PERMISSION_CARD_CHOICE in (d.get("choices") or [])
+
+
+def pick_ask_answer(rules, d):
+    """A task's `ask_answers` rules play a user who answers some questions:
+    the first rule whose `match` regex finds the question's prompt answers it
+    with the first choice matching its `choice` regex. None = no rule fits."""
+    prompt = d.get("prompt") or d.get("question") or ""
+    for r in rules or []:
+        if not re.search(r.get("match", ""), prompt):
+            continue
+        for c in d.get("choices") or []:
+            if re.search(r.get("choice", ""), c):
+                return {"selected": [c]}
+    return None
 
 
 def fetch_count(m):
@@ -261,12 +289,14 @@ def consume(resp, m, agents, t0, deadline):
             else:
                 m["leader_tools"][name] = m["leader_tools"].get(name, 0) + 1
             _note_url(m, d.get("args"))
+            _note_authorizes(m, name, d.get("args"))
         elif ev == "agent_tool_call":
             a = d.get("agent") or "?"
             t = d.get("name") or "?"
             m["subagent_tools"].setdefault(a, {})
             m["subagent_tools"][a][t] = m["subagent_tools"][a].get(t, 0) + 1
             _note_url(m, d.get("args"))
+            _note_authorizes(m, t, d.get("args"))
         elif ev == "tool_result":
             _scan_subagent_result(m, d, agents)
         elif ev == "turn_usage":
@@ -283,6 +313,20 @@ def consume(resp, m, agents, t0, deadline):
             # Keep what was asked: "status=ask_user" alone does not say which
             # command needs allow-listing.
             m["ask_detail"] = {k: d.get(k) for k in ("question", "prompt", "title", "tool", "args", "reason") if d.get(k)}
+            if is_permission_card(d):
+                m["permission_asks"] = m.get("permission_asks", 0) + 1
+            else:
+                m["agent_asks"] = m.get("agent_asks", 0) + 1
+            body = pick_ask_answer(m.get("_ask_rules"), d)
+            if body and d.get("question_id"):
+                m.setdefault("asks_answered", []).append((d.get("prompt") or "")[:200])
+                try:
+                    api("POST", m["_base"], f"/api/sessions/{m['_sid']}/ask-user/{d['question_id']}", m["_token"], body)
+                    continue
+                except urllib.error.HTTPError as e:
+                    if e.code == 404:
+                        continue
+                    m["ask_detail"]["answer_error"] = str(e)
             if m.get("_answer_asks") and d.get("question_id"):
                 # --answer-asks: play a hands-off user instead of aborting.
                 # A subtle (optional, closing) question is skipped; any other
@@ -408,6 +452,7 @@ def run_task(base, token, task, agents, deadline, keep, cwd_override):
     m["session_id"] = sid
     m["_base"], m["_sid"], m["_token"] = base, sid, token
     m["_answer_asks"] = ANSWER_ASKS
+    m["_ask_rules"] = task.get("ask_answers")
     t0 = time.time()
     m["answers"] = []
     done = True
@@ -451,7 +496,7 @@ def run_task(base, token, task, agents, deadline, keep, cwd_override):
     m["fetches"] = fetch_count(m)
     m["facts_per_fetch"] = (round(len(m["facts"]["found"]) / m["fetches"], 3)
                             if m["fetches"] else None)
-    for k in ("_answer_parts", "_seq", "_silent", "_urls", "_base", "_sid", "_token", "_answer_asks"):
+    for k in ("_answer_parts", "_seq", "_silent", "_urls", "_base", "_sid", "_token", "_answer_asks", "_ask_rules"):
         m.pop(k, None)
     if not keep and sid:
         try:
@@ -476,7 +521,8 @@ def summarize(m):
     ok = {True: "PASS", False: "FAIL", None: "n/a"}[m.get("correct")]
     print(f"\n=== {m['task']}  [squad={m['squad']}]  status={m['status']}  correct={ok} ===")
     print(f"  wall={m['wall_ms']}ms  ttfb={m['ttfb_ms']}ms  token_events={m['token_events']}"
-          f"  ask_user={m['ask_user']}")
+          f"  ask_user={m['ask_user']}"
+          + (f"  agent_asks={m.get('agent_asks', 0)} permission_asks={m.get('permission_asks', 0)} authorizes={m.get('authorizes_set', 0)}" if m.get('ask_user') else ""))
     if m["delegations"]:
         deleg = ", ".join(f"{a}×{n}" for a, n in m["delegations"].items())
         print(f"  delegated: {deleg}   redispatches={m['redispatches']}")

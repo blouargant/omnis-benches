@@ -58,6 +58,19 @@ def checks(trial_dir: Path) -> tuple[int, int] | None:
     return sum(1 for v in acc if v >= 1), len(acc)
 
 
+_ADVISORS = ("planner", "checker", "mentor")
+
+
+def _advised(meta: dict) -> tuple:
+    """(lead_usd, advisors_usd, adv_calls) for an advised trial, Nones otherwise."""
+    if meta.get("variant") != "advised":
+        return None, None, None
+    cost = meta.get("cost_by_agent") or {}
+    counts = meta.get("tool_counts") or {}
+    return (cost.get("adv_lead"), sum(cost.get(f"adv_{a}", 0) for a in _ADVISORS),
+            {a: counts.get(f"adv_{a}", 0) for a in _ADVISORS})
+
+
 def trial_row(result: dict, trial_dir: Path | None = None) -> dict:
     ar = result.get("agent_result") or {}
     meta = ar.get("metadata") or {}
@@ -66,6 +79,7 @@ def trial_row(result: dict, trial_dir: Path | None = None) -> dict:
     reward = rewards.get("reward", next(iter(rewards.values()), None) if rewards else None)
     exc = result.get("exception_info")
     kw = ((result.get("config") or {}).get("agent") or {}).get("kwargs") or {}
+    lead_usd, advisors_usd, adv_calls = _advised(meta)
     return {
         "task": result.get("task_name"),
         "trial": result.get("trial_name"),
@@ -77,6 +91,8 @@ def trial_row(result: dict, trial_dir: Path | None = None) -> dict:
         "cache_tok": ar.get("n_cache_tokens"),
         "out_tok": ar.get("n_output_tokens"),
         "cost_usd": ar.get("cost_usd"),
+        "lead_usd": lead_usd, "advisors_usd": advisors_usd, "adv_calls": adv_calls,
+        "advisors": meta.get("advisors"), "leader_model": meta.get("leader_model"),
         "model_calls": meta.get("model_calls"),
         "tool_calls": meta.get("tool_calls"),
         "agents": sorted((meta.get("agents") or {}).keys()),
@@ -110,6 +126,11 @@ def totals(rows: list[dict]) -> dict:
         "out_tok": sum(r["out_tok"] or 0 for r in scored),
         "checks_passed": sum(r["checks"][0] for r in scored if r.get("checks")),
         "checks_total": sum(r["checks"][1] for r in scored if r.get("checks")),
+        "lead_usd": sum(r.get("lead_usd") or 0 for r in scored),
+        "advisors_usd": sum(r.get("advisors_usd") or 0 for r in scored),
+        "adv_calls": {a: sum((r.get("adv_calls") or {}).get(a, 0) for r in scored) for a in _ADVISORS},
+        "trials_without_advisor": sum(1 for r in scored if r.get("adv_calls") is not None
+                                      and not any(r["adv_calls"].values())),
     }
 
 
@@ -130,13 +151,14 @@ def main() -> None:
     for job in a.jobs:
         rows = load(job)
         print(f"\n== {job.name}")
-        print(f"{'task':40} {'var':5} {'rew':>4} {'checks':>7} {'prompt':>9} {'cached':>9} {'out':>7} {'calls':>5} {'tools':>5} {'$':>7} {'agent_s':>7}  exc")
+        print(f"{'task':40} {'var':5} {'rew':>4} {'checks':>7} {'prompt':>9} {'cached':>9} {'out':>7} {'calls':>5} {'tools':>5} {'$':>7} {'agent_s':>7} {'adv p/c/m':>9}  exc")
         for r in rows:
             print(f"{(r['task'] or '')[-40:]:40} {r['variant'] or '':5} {_fmt(r['reward'],0):>4} "
                   f"{(str(r['checks'][0]) + '/' + str(r['checks'][1])) if r['checks'] else '-':>7} "
                   f"{_fmt(r['prompt_tok']):>9} {_fmt(r['cache_tok']):>9} {_fmt(r['out_tok']):>7} "
                   f"{_fmt(r['model_calls']):>5} {_fmt(r['tool_calls']):>5} {_fmt(r['cost_usd'],4):>7} "
-                  f"{_fmt(r['agent_s'],0):>7}  {r['exception'] or ''}")
+                  f"{_fmt(r['agent_s'],0):>7} "
+                  f"{'/'.join(str(v) for v in r['adv_calls'].values()) if r.get('adv_calls') else '-':>9}  {r['exception'] or ''}")
             out.append({"job": job.name, **r})
         t = totals(rows)
         print("   totals:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in t.items()})

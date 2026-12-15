@@ -47,7 +47,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "squad-bench"))
 import shape_overlay  # noqa: E402
 
-VARIANTS = ("full", "lean", "full-noreview", "general", "knowledge")
+VARIANTS = ("full", "lean", "full-noreview", "general", "knowledge", "advised")
+# Advised arms (variant "advised"): who the leader is and which advisors it may call.
+ADVISORS = ("none", "full", "advice")
+LEADER_MODELS = ("deepseek", "sonnet")
 CODING_VARIANTS = ("full", "lean", "full-noreview")
 # Non-coding variants (GAIA, DABstep…): omnis as shipped for a general user.
 #   general   — routing on: every task enters through the Omnis router, which
@@ -88,6 +91,151 @@ user's project, in its working directory, with a shell and file tools.
 
 If a request is ambiguous, state your assumption and proceed.
 """
+
+
+# --- variant "advised": a DeepSeek leader with Sonnet advisors (see
+# docs/superpowers/specs/2026-12-14-advised-leader-design.md). The leader is
+# adv_lead in every arm; S / D run it alone, A / A' give it three advisors.
+
+ADV_LEAD_BASE = """\
+You are the agent that does this task, alone in its working directory, with a
+shell and file tools. Nobody will answer questions during the run.
+
+## How to work
+
+- **Understand the task first.** Read the whole statement and every file it
+  names. List the deliverables (files, paths, formats) and every stated
+  requirement before you start.
+- **Produce exactly what is asked**, at the paths asked, in the format asked.
+- **Verify against every requirement.** Re-read the statement before you
+  finish and check each requirement against what you produced, with a command
+  when one can check it. Never claim something works without checking.
+- If something is ambiguous, pick the most reasonable reading, state it, and
+  go on.
+"""
+
+_ADV_TEAM_HEAD = """
+## Your advisors
+
+Three advisors run on a stronger model than yours. Call them when they help;
+each call is one tool call and returns its answer. An advisor sees nothing but
+your request: give it the full task statement, the paths of the files
+involved, and what you have done or tried.
+
+- **adv_planner** — reads the task and the workspace and returns a numbered
+  plan, with the check each step must pass. Never changes anything.
+- **adv_checker** — reviews your deliverables against the task: re-reads
+  them, runs checks on copies, and returns findings (evidence + one-line fix)
+  or OK. Never changes anything.
+"""
+ADV_TEAM_FULL = _ADV_TEAM_HEAD + """\
+- **adv_mentor** — takes over a step you find too hard: it does that step
+  itself in the workspace and reports what it changed and verified.
+"""
+ADV_TEAM_ADVICE = _ADV_TEAM_HEAD + """\
+- **adv_mentor** — for a step you find too hard: it studies it and returns a
+  worked solution precise enough to apply. It does not change files; you
+  apply its answer yourself.
+"""
+_ADV_REMINDER_HEAD = ("[Advisors — a multi-step task: call adv_planner first. Before you declare "
+                      "the task done: call adv_checker, then fix what it reports. ")
+ADV_REMINDER_FULL = _ADV_REMINDER_HEAD + (
+    "A step that failed twice, or that you judge too hard: hand it to adv_mentor, which does it. "
+    "Every call carries the full task statement, the file paths and what you tried.]")
+ADV_REMINDER_ADVICE = _ADV_REMINDER_HEAD + (
+    "A step that failed twice, or that you judge too hard: ask adv_mentor how to do it, then apply "
+    "its answer yourself. Every call carries the full task statement, the file paths and what you tried.]")
+
+ADV_PLANNER = """\
+You are a planner. You receive a task and the paths of its files. Read the
+task and the relevant files, then return a numbered plan that reaches every
+deliverable the task asks for. For each step give what to do and the check
+that shows it is done (a command or an observable result). Name the risky
+steps and the requirements that are easy to miss. You never change anything
+in the workspace; use /tmp for any scratch work.
+"""
+ADV_CHECKER = """\
+You are a checker. You receive a task and the deliverables produced for it.
+Re-read the task and list every requirement. Check each one against the
+deliverables: read them, and run checks on copies under /tmp (never change
+the originals). Return either OK, or a list of findings, each with the
+requirement, the evidence (command and output, or quote) and a one-line fix.
+Report only real problems.
+"""
+ADV_MENTOR_FULL = """\
+You are a senior engineer to whom a step of a task was handed because it is
+hard. You receive the task, the paths of its files and what was tried. Do the
+step yourself in the working directory, verify it, and report what you
+changed (paths) and how you verified it. Stay within the step you were given.
+"""
+ADV_MENTOR_ADVICE = """\
+You are a senior engineer consulted on a hard step of a task. You receive the
+task, the paths of its files and what was tried. Study the files (you cannot
+change them; use /tmp for scratch work), then return a worked solution
+precise enough to apply as is: the exact commands, code or values, and how to
+verify the result.
+"""
+
+
+def advised_models(shipped: dict, *, deepseek_model: str, in_price: float, out_price: float,
+                   cache_price: float | None, context_length: int, max_output_tokens: int,
+                   leader_model: str = "deepseek", force_resume: bool = False) -> dict:
+    """Two providers: bench (DeepSeek, OPENAI_* env vars) and advisor (Sonnet on
+    the gateway, ADVISOR_* env vars). `sonnet` is the shipped premium entry on
+    the advisor provider; every shipped tier is aliased to `deepseek`."""
+    ds = bench_models(deepseek_model, context_length=context_length, max_output_tokens=max_output_tokens,
+                      in_price=in_price, out_price=out_price, cache_price=cache_price)["models"]["bench"]
+    models = {t: dict(ds) for t in _TIERS}
+    models["deepseek"] = dict(ds)
+    models["sonnet"] = {**shipped["models"]["premium"], "provider_ref": "advisor"}
+    if force_resume:  # keep the advisors' resumed context cached between calls
+        models["sonnet"]["prompt_cache_ttl"] = "1h"
+        models["sonnet"]["cache_creation_token_price_per_million"] = round(
+            2 * float(models["sonnet"]["input_token_price_per_million"]), 6)  # Anthropic 1h write = 2x input
+    return {
+        "providers": {"bench": {"kind": "openai_compat", "base_url": "OPENAI_BASE_URL", "api_key": "OPENAI_API_KEY"},
+                      "advisor": {"kind": "openai_compat", "base_url": "ADVISOR_BASE_URL",
+                                  "api_key": "ADVISOR_API_KEY"}},
+        "models": models,
+        "embed_model_ref": "",
+        "eval_model_ref": leader_model,  # so arm S never calls the bench model
+        "override_model_ref": "",
+        "override_model_enabled": False,
+    }
+
+
+def _adv_agents(advisors: str, leader_model: str, force_resume: bool = False) -> dict[str, tuple[dict, str]]:
+    """name -> (agent.json, instruction.md) for one advised arm."""
+    team = advisors != "none"
+    lead = {"name": "adv_lead", "description": "Does the task itself, with a shell and file tools.",
+            "enabled": True, "leader": team, "model_ref": leader_model, "skills": [],
+            "tools": ["fs", "planning", "bg", "tests"]}
+    instr = ADV_LEAD_BASE
+    out = {}
+    if team:
+        lead["turn_reminder"] = ADV_REMINDER_FULL if advisors == "full" else ADV_REMINDER_ADVICE
+        instr += ADV_TEAM_FULL if advisors == "full" else ADV_TEAM_ADVICE
+        ro = {"enabled": True, "leader": False, "model_ref": "sonnet", "skills": [], "read_only": True,
+              "tools": ["fs"]}
+        out["adv_planner"] = ({**ro, "name": "adv_planner",
+                               "description": "Returns a numbered plan for a task, with the check of each step. Read-only."},
+                              ADV_PLANNER)
+        out["adv_checker"] = ({**ro, "name": "adv_checker",
+                               "description": "Checks deliverables against a task and returns findings or OK. Read-only."},
+                              ADV_CHECKER)
+        if advisors == "full":
+            out["adv_mentor"] = ({"name": "adv_mentor", "enabled": True, "leader": False, "model_ref": "sonnet",
+                                  "skills": [], "tools": ["fs", "bg", "tests"],
+                                  "description": "Does a hard step of a task itself and reports what it changed."},
+                                 ADV_MENTOR_FULL)
+        else:
+            out["adv_mentor"] = ({**ro, "name": "adv_mentor",
+                                  "description": "Returns a worked solution for a hard step. Read-only."},
+                                 ADV_MENTOR_ADVICE)
+    if force_resume:
+        for cfg, _ in out.values():
+            cfg["resume"] = "always"
+    return {"adv_lead": (lead, instr), **out}
 
 
 def _load(p: Path) -> dict:
@@ -181,10 +329,19 @@ def overlay_seed_cmd(sysconf: str, home: str) -> str:
     return f"if [ -d {sysconf}/overlay ]; then cp -r {sysconf}/overlay/. {home}/; fi"
 
 
-def patch_agents(agents: dict, variant: str) -> dict:
+def patch_agents(agents: dict, variant: str, advisors: str = "none") -> dict:
     a = json.loads(json.dumps(agents))
     a["agents"] = [n for n in a["agents"] if n not in ("curator", "reflector")]
     a["turn_budget"] = {"max_tool_calls": 0, "max_tokens": 0}
+    if variant == "advised":
+        team = ["adv_planner", "adv_checker", "adv_mentor"] if advisors != "none" else []
+        a["agents"] += ["adv_lead"] + team
+        a["router_squad"] = "none"
+        a["start_squad"] = "advised"
+        a["squads"] = list(a.get("squads") or []) + [
+            {"name": "Advised", "leader": "adv_lead", "members": team} if team
+            else {"name": "Advised", "leader": "none", "members": ["adv_lead"]}]
+        return a
     if variant not in CODING_VARIANTS:
         a["serper_key"] = "SERPER_KEY"
         if variant == "knowledge":
@@ -281,7 +438,8 @@ def concise_contract(default: str) -> str:
 
 
 def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: str = "",
-          prompt_arm: str = "", judge: dict | None = None) -> Path:
+          prompt_arm: str = "", judge: dict | None = None, advisors: str = "none",
+          leader_model: str = "deepseek", force_resume: bool = False) -> Path:
     """models None = production tiering (tiered_models of the shipped catalogue).
     shape = a squad-bench/shapes.json arm, written to <out>/overlay/.
     prompt_arm = one of PROMPT_ARMS, written as prompt_overrides.json.
@@ -290,6 +448,8 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
         raise ValueError(f"variant must be one of {VARIANTS}")
     if prompt_arm not in PROMPT_ARMS:
         raise ValueError(f"prompt_arm must be one of {PROMPT_ARMS}")
+    if variant == "advised" and (advisors not in ADVISORS or leader_model not in LEADER_MODELS):
+        raise ValueError(f"advised: advisors in {ADVISORS}, leader_model in {LEADER_MODELS}")
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -330,7 +490,13 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
     _dump(out / "models.json", models)
     _dump(out / "permissions.json", {"permissions": {
         "defaultMode": "bypassPermissions", "deny": [], "ask": [], "allow": []}})
-    _dump(out / "agents.json", patch_agents(_load(out / "agents.json"), variant))
+    _dump(out / "agents.json", patch_agents(_load(out / "agents.json"), variant, advisors))
+    if variant == "advised":
+        for name, (cfg, instr) in _adv_agents(advisors, leader_model, force_resume).items():
+            d = out / "registry" / "agents" / name
+            d.mkdir(parents=True, exist_ok=True)
+            _dump(d / "agent.json", cfg)
+            (d / "instruction.md").write_text(instr)
 
     if variant == "lean":
         coder = out / "registry" / "agents" / "coder"
@@ -346,7 +512,8 @@ def build(src_tar: Path, out: Path, variant: str, models: dict | None, shape: st
         instr.write_text(strip_reviewer(instr.read_text()))
     if shape:
         shape_overlay.build_overlay(out, shape_overlay.load_arm(shape), out / "overlay")
-    (out / "BENCH_VARIANT").write_text(variant + (f"+{prompt_arm}" if prompt_arm else "") + "\n")
+    tag = f"+{advisors}+{leader_model}{'+resume' if force_resume else ''}" if variant == "advised" else ""
+    (out / "BENCH_VARIANT").write_text(variant + tag + (f"+{prompt_arm}" if prompt_arm else "") + "\n")
     return out
 
 

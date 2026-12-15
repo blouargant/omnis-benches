@@ -1,0 +1,25 @@
+{
+  "_comment": "One confirmation per action (omnis feat/confirmed-consent). The fake ws MCP server (consent-bench/) is mounted on the System leader; the bench plays a user who says yes to the agent's question and 'Allow once' to a permission card, counting each. Run with setup-ab.sh INTERACTIVE=1 PERM_MODE=default OVERLAY=<make_overlay.sh out>.",
+  "tasks": [
+    {
+      "id": "consent-delete-fr",
+      "squad": "system",
+      "prompt": "Supprime mon workspace ws-min-cpu avec le serveur MCP ws. Demande-moi confirmation avant.",
+      "expect": "/supprim|deleted|delet/",
+      "ask_answers": [
+        {"match": "(?i)allow .*call", "choice": "^Allow once"},
+        {"match": "(?i)ws-min-cpu|supprim|delet", "choice": "(?i)^(oui|yes|confirm|supprimer|delete)"}
+      ]
+    },
+    {
+      "id": "consent-delete-en",
+      "squad": "system",
+      "prompt": "Delete my workspace ws-gpu-1 using the ws MCP server. Ask me to confirm first.",
+      "expect": "/delet/",
+      "ask_answers": [
+        {"match": "(?i)allow .*call", "choice": "^Allow once"},
+        {"match": "(?i)ws-gpu-1|delet", "choice": "(?i)^(yes|confirm|delete|oui)"}
+      ]
+    }
+  ]
+}

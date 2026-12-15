@@ -13,7 +13,9 @@
 #      IN/OUT/CACHE prices ($/M), OMNIS_SRC (default ../../omnis),
 #      PROVIDER_URL + PROVIDER_KEY_ENV (call that OpenAI-compatible endpoint
 #      directly instead of the gateway; PROVIDER_KEY_ENV names the env var that
-#      holds the key and must be exported), TURN_MAX_TOKENS (default 0 = none).
+#      holds the key and must be exported), TURN_MAX_TOKENS (default 0 = none),
+#      PERM_MODE (permissions defaultMode, default bypassPermissions), INTERACTIVE=1
+#      (questions wait for an answer instead of answering themselves).
 # Then: bench.py --server http://127.0.0.1:<port> --token bench --tasks tasks-prompt-ab.json --suite
 set -euo pipefail
 WORK=${1:?workdir}; LABEL=${2:?label}; REF=${3:?ref|worktree|stop}
@@ -67,11 +69,11 @@ json.dump(m, open(f"{d}/models.json", "w"), indent=1)
 a = json.load(open(f"{d}/agents.json")); a["serper_key"] = "SERPER_KEY"
 json.dump(a, open(f"{d}/agents.json", "w"), indent=1)
 PY
-echo '{"permissions":{"defaultMode":"bypassPermissions","allow":[],"ask":[],"deny":[]}}' > "$home/permissions.json"
+echo "{\"permissions\":{\"defaultMode\":\"${PERM_MODE:-bypassPermissions}\",\"allow\":[],\"ask\":[],\"deny\":[]}}" > "$home/permissions.json"
 [[ -n ${OVERLAY:-} ]] && cp -r "$OVERLAY"/. "$home/"
 [[ -f $arm/pid ]] && kill "$(cat "$arm/pid")" 2>/dev/null && sleep 1 || true
 env -u OMNIS_CONFIG_PATH OMNIS_HOME=$home HOME=$home OMNIS_SERVER_ADDR=127.0.0.1:$PORT OMNIS_SERVER_TOKEN=bench \
-  OMNIS_UPDATE_CHECK=false OMNIS_NON_INTERACTIVE=1 OMNIS_TURN_MAX_TOKENS=${TURN_MAX_TOKENS:-0} OMNIS_TURN_MAX_TOOL_CALLS=0 \
+  OMNIS_UPDATE_CHECK=false OMNIS_NON_INTERACTIVE=$([[ -n ${INTERACTIVE:-} ]] && echo 0 || echo 1) OMNIS_TURN_MAX_TOKENS=${TURN_MAX_TOKENS:-0} OMNIS_TURN_MAX_TOOL_CALLS=0 \
   OMNIS_CONFIG_DIRS=$home:$sys OMNIS_SYSTEM_CONFIG_DIR=$sys OMNIS_AGENTSKILLS_DIR= OMNIS_CURATOR_ENABLED=false \
   nohup "$arm/src/bin/omnis-server" --no-browser > "$arm/server.log" 2>&1 &
 echo $! > "$arm/pid"

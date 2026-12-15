@@ -43,6 +43,7 @@ Keep the "Gotchas" section current — it encodes hard-won facts.
 | `harbor/` | **Harbor** adapter: omnis as a coding *harness* on Terminal-Bench 2.1 + DeepSWE v1.1, Harness Leaderboard method (pinned task commits + subsets, one model for every agent, k attempts). Variants `full` (shipped Coding squad) / `lean` (`coder` alone, `fs`+`tests`). | `run.sh` |
 | `gepa/` | **Prompt evolution** with GEPA: evolves an agent's instruction / `turn_reminder` / skills against the scripted squad-bench suites, guarded (protected rules, no scenario names, length cap), then decides on held-out tasks on every model and writes a report + a patch to apply by hand. | `optimize.py` |
 | `session-study/` | **One-off study**: scenarios built from real sessions that went wrong (signals + LLM judge, confirmed by a person, rewritten without session text), replayed through `bench.py`, with a verdict from a rule fixed in advance. `out/` holds session text, never committed. | `study.py` |
+| `consent-bench/` | **Fixture** for "one confirmation per action": a stateless stdio MCP server `ws` (`delete_workspace` destructive) + an overlay mounting it on the System leader; used with `squad-bench/tasks-consent.json` (per-task `ask_answers` rules answer questions; records `agent_asks`, `permission_asks`, `authorizes_set`) and `setup-ab.sh INTERACTIVE=1 PERM_MODE=default`. | `make_overlay.sh` |
 | `mcp-deferred/` | **Fixture** for the deferred-MCP-tools measurement: a 90-tool fake stdio MCP server (Go, built offline), an overlay mounting it on the System leader, and a run summariser; used with `prompt-size/` and `squad-bench/tasks-mcp-deferred.json`. | `make_overlay.sh` |
 
 `model-probe` tests a *raw endpoint*; `squad-bench` tests *squad behaviour* once
@@ -195,6 +196,7 @@ tools — keep them in sync if you change the protocol handling.
 - Unit tests: `python3 -m unittest discover -s harbor`.
 - Early-stop arms: `STOP_JUDGE=1` (omnis `OMNIS_STOP_JUDGE`), `JUDGE_MODEL=`/`JUDGE_PRICES=` (a `judge` catalogue entry, `stop_judge_model_ref`), `PROMPT=stops` (named early stops in `contract.root`); see `harbor/README.md`.
 - `readlog.py <trial dirs>`: a model (Sonnet 5.5 via `OPENAI_BASE_URL`, source the root `.env`) reads each trial's `-d` event log and lists what was broken in the environment. It found the planted cause in 12/12 trap trials, where an agent-side `report_problem` tool found 6/12 (`reports/report-problem-2026-12.md`; the tool and the traps were not kept).
+- Variant `advised` (`ADVISORS=none|full|advice`, `LEADER=deepseek|sonnet`): one leader `adv_lead`, optionally with Sonnet advisors `adv_planner`/`adv_checker`/`adv_mentor`; two providers (`OPENAI_*` for the bench model, `ADVISOR_*` = the gateway, set by `run.sh`). Measured on TB4 2026-12-14: advisors lift DeepSeek to ~Sonnet quality (84–86 % vs 88 %) but cost 78–93 % of Sonnet alone — no ship (`reports/advised-leader-tb4-2026-12.md`). Tests: run with Harbor's python (`~/.local/share/uv/tools/harbor/bin/python -m unittest discover -s harbor`) or the agent.py tests are skipped.
 
 ## model-probe
 
