@@ -56,18 +56,17 @@ part of the 7 trials stopped mid-run.
 
 ## Why the advisors are expensive
 
-- **95 % of an advised trial's cost is the advisors**, not the leader (A:
-  $8.60 of $9.03). An advisor starts from nothing on every call: it re-reads
-  the task, the files and the data the leader already has, on Sonnet, without
-  the long cached prefix a Sonnet leader builds over the trial. Sonnet alone
-  pays most of its input at the cache price ($0.21/M); an advisor pays much of
-  it at $2.1/M.
-- **The checker is the most called** (14 calls in 8 A trials). Each check
-  re-derives the state of the deliverables; on production-planning a single
-  planner call cost more than the whole DeepSeek leader.
-- **Where it pays is where Sonnet over-works:** on sound-change-cascade Sonnet
-  alone spends $2.89 per trial for the same 5/7 everyone gets; the advised
-  leader spends $0.10–0.21. That task carries most of the gap between A and S.
+**Corrected after the A-resume run (below):** the first version of this report
+said the advisors re-read the workspace without the cache. The event logs say
+otherwise: the advisors' input was already 87 % cache reads in A. **Their cost
+is what they write**: in A, $6.17 of the advisors' $8.60 is Sonnet output
+(~73k output tokens per trial at $10.5/M: plans, check reports, their own
+reasoning); uncached input is $1.48.
+
+- 95 % of an advised trial's cost is the advisors (A: $8.60 of $9.03).
+- On sound-change-cascade Sonnet alone spends $2.89 per trial for the same 5/7
+  everyone gets; the advised leader spends $0.10–0.21. That task carries most
+  of the gap between A and S.
 
 ## Caveats
 
@@ -82,10 +81,48 @@ part of the 7 trials stopped mid-run.
 
 ## What would change the answer (not tested)
 
-- Cheaper advice per call: give the advisors a brief the leader writes
-  (state, numbers, the question) instead of letting them re-read the
-  workspace; or cap each advisor's tool calls (`max_tool_calls_per_call`).
+- Shorter advisor output (the main cost, see the follow-up): concise plans and
+  reports, a cap on their output tokens, no reasoning. A leader-written brief
+  or a tool-call cap would save input, which is already mostly cached.
 - Only the checker, once, at the end (the planner was the costliest single
   call; the mentor was rarely used).
 - A task set where Sonnet alone is expensive for no gain (like
   sound-change-cascade) is where a cheap leader with a strong fallback wins.
+
+## Follow-up: forced resume of the advisors (A-resume, 2026-12-15)
+
+Question: does the cost drop if every advisor call continues the advisor's
+previous session (its context kept, and cached for 1 h), without the leader
+asking? In A/A′ the leader resumed 7 of 52 advisor calls.
+
+- omnis branch `bench/forced-resume` (f95ef02, not for develop): agent.json
+  `resume: "always"` (a call naming no session continues the caller's latest
+  one), models.json `prompt_cache_ttl` (sent as the breakpoints' `ttl`), and
+  the tokens written to the cache recorded in the event log
+  (`CustomMetadata.cache_creation_tokens`). Checked first: the gateway honours
+  `ttl: "1h"` on `claude-sonnet-5-5` and reads the cache on the next call.
+- Harbor `RESUME=1`: the three advisors get `resume: "always"`, the Sonnet
+  entry `prompt_cache_ttl: "1h"` and a cache-write price of 2× input ($4.2/M,
+  Anthropic's 1 h write price). usage.py now bills written tokens at that
+  price (older runs recorded none, so they pay the input price, as before).
+- Same arm as A otherwise, same 4 tasks, k=3, 1 h.
+
+| Arm | Checks | % | Cost | of S | Advisors $ | Advisor output $ |
+|---|---|---|---|---|---|---|
+| S Sonnet alone | 241/273 | 88 % | $16.53 | — | — | — |
+| A (8 trials, projected to 12) | 230/273 | 84 % | $12.84 | 78 % | — | $6.17 for 8 trials |
+| **A-resume** (12 trials) | **227/273** | **83 %** | **$12.64** | **76 %** | $12.01 | $7.98 |
+| A-resume without the write premium | | | $11.30 | 68 % | | |
+
+The two lines of A-resume differ by $1.34 of cache-write premium (1 h
+writes cost 2× input), which earlier arms did not count; compared on the same
+convention as A, A-resume is ~12 % cheaper. Advisor input went from 87 % to
+91 % cache reads; the second call to an advisor did resume (planner 3,
+checker 5, mentor 1 second calls). Quality is the same as A within noise
+(83 % vs 84 %), just under the 229-check line.
+
+**Verdict: no ship.** Forcing the resume does what it should on the input
+side, but the input was not where the money went: advisor output is ~66 % of
+an advised trial's cost and resume does not touch it. The only lever left on
+this design is the advisors' output (shorter plans and reports, a cap on
+output tokens, no reasoning), or a strong model with cheaper output.
