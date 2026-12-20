@@ -280,6 +280,7 @@ def cmd_run(cfg):
     path = report.write(HERE.parent / "reports", cfg["name"], datetime.date.today().isoformat(),
                         cfg, prep["seeds"], best, frontier, decision, ledger.by_kind(), patch_text)
     print(f"report: {path}\npatch:  {out / 'best.patch'}\nadopt:  {decision['adopt']}")
+    return {"adopt": decision["adopt"], "rows": decision["rows"], "spent": ledger.spent(), "out": str(out)}
 
 
 def main():

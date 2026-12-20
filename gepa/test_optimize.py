@@ -100,3 +100,36 @@ def test_config_verda_keys(tmp_path):
     c = optimize.load_config(cfg)
     assert c["verdict_models"] == ["verda-ds"] and c["info_models"] == ["premium"]
     assert c["merge"] is None
+
+
+def test_cmd_run_returns_its_verdict(tmp_path, monkeypatch):
+    """Ruling R3: arms.py reads a run's result in-process."""
+    import types
+
+    import gepa
+    from gepa_omnis import llm
+
+    monkeypatch.setattr(optimize, "HERE", tmp_path)
+    seeds = {"instruction:coder": "seed"}
+    monkeypatch.setattr(optimize, "prepare", lambda cfg: {
+        "src": tmp_path, "reach": {}, "agents": {"coder"}, "seeds": seeds,
+        "split": {"train": [], "val": [], "heldout": []}, "deny": set(), "keep": {}, "leaders": ["coder"],
+        "fake": []})
+    monkeypatch.setattr(llm, "from_omnis", lambda *a, **k: (lambda p: ""))
+    monkeypatch.setattr(optimize, "_workers", lambda *a, **k: [])
+
+    def fake_optimize(**kw):
+        kw["stop_callbacks"][0].ledger.add(1.5, "eval")
+        return types.SimpleNamespace(best_candidate={"instruction:coder": "better"}, val_aggregate_scores=[0.5])
+    monkeypatch.setattr(gepa, "optimize", fake_optimize)
+    base = {("coder", "verda-ds"): {"t": [True, False]}}
+    cand = {("coder", "verda-ds"): {"t": [True, True]}}
+    monkeypatch.setattr(optimize, "_heldout_phase", lambda *a: (base, cand))
+    monkeypatch.setattr(optimize.report, "patch", lambda *a: "")
+    monkeypatch.setattr(optimize.report, "write", lambda *a: tmp_path / "r.md")
+    cfg = dict(optimize.DEFAULTS, name="r1", omnis_ref="develop", components=["instruction:coder"],
+               models=["verda-ds"], verdict_models=["verda-ds"])
+    res = optimize.cmd_run(cfg)
+    assert set(res) == {"adopt", "rows", "spent", "out"}
+    assert res["rows"][0]["model"] == "verda-ds" and res["rows"][0]["cand_mean"] == 1.0
+    assert res["spent"] == 1.5 and res["out"] == str(tmp_path / "out" / "r1")
