@@ -25,7 +25,8 @@ from gepa_omnis.ledger import DollarStopper, Ledger  # noqa: E402
 DEFAULTS = {"omnis_src": "../omnis", "repeat_search": 2, "repeat_heldout": 5, "workers": 2,
             "max_metric_calls": 150, "ceiling_usd": 60, "reflection_ref": "premium",
             "keep_check_ref": "hosted", "reflection_minibatch_size": 3, "seed": 0,
-            "heldout_ok_missing": [], "port_base": 18900, "search_share": 0.5}
+            "heldout_ok_missing": [], "port_base": 18900, "search_share": 0.5,
+            "merge": None, "info_models": []}
 
 
 def load_config(path):
@@ -33,6 +34,8 @@ def load_config(path):
     for k in ("name", "omnis_ref", "components", "models"):
         if not cfg.get(k):
             raise SystemExit(f"{path}: missing {k!r}")
+    cfg["verdict_models"] = list(cfg.get("verdict_models")
+                                 or [m for m in cfg["models"] if m not in cfg["info_models"]])
     src = Path(cfg["omnis_src"])
     cfg["omnis_src"] = str(src if src.is_absolute() else (HERE.parent / src).resolve())
     return cfg
@@ -92,7 +95,8 @@ def split_heldout(items):
 def _workers(cfg, prep, workdir, model, n, fake=True, first=0):
     from gepa_omnis.worker import Worker
     return [Worker(first + i, workdir, cfg["omnis_ref"], model, prep["leaders"],
-                   prep["fake"] if fake else [], prep["src"], port_base=cfg["port_base"])
+                   prep["fake"] if fake else [], prep["src"], port_base=cfg["port_base"],
+                   merge=(HERE / cfg["merge"]) if cfg.get("merge") else None)
             for i in range(n)]
 
 
@@ -149,7 +153,7 @@ def _heldout_phase(cfg, prep, out, ledger, best):
     from gepa_omnis.adapter import OmnisAdapter
     scripted, real = split_heldout(prep["split"]["heldout"])
     base, cand = {}, {}
-    for model in cfg["models"]:
+    for model in cfg["verdict_models"] + cfg["info_models"]:
         for items, fake, first in ((scripted, True, 0), (real, False, cfg["workers"])):
             if not items:
                 continue
@@ -206,7 +210,7 @@ def cmd_run(cfg):
     finally:
         _stop(workers)
     base, cand = _heldout_phase(cfg, prep, out, ledger, best)
-    decision = verdict.decide(base, cand)
+    decision = verdict.decide(base, cand, info=cfg["info_models"])
     patch_text = report.patch(prep["src"], prep["seeds"], best)
     (out / "best.patch").write_text(patch_text, encoding="utf-8")
     frontier = list(enumerate(result.val_aggregate_scores))

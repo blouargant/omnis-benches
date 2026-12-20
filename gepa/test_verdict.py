@@ -28,3 +28,16 @@ def test_interval_deterministic_with_seed():
     assert V.interval(BASE) == V.interval(BASE)
     lo, hi = V.interval(BASE)
     assert lo <= V.suite_mean(BASE) <= hi
+
+
+def test_decide_ignores_info_models():
+    ok = {"t1": [True] * 5, "t2": [True] * 5}
+    worse = {"t1": [False] * 5, "t2": [False] * 5}
+    base = {("leader", "verda-ds"): BASE, ("leader", "premium"): ok}
+    cand = {("leader", "verda-ds"): BASE, ("leader", "premium"): worse}
+    assert V.decide(base, cand)["adopt"] is False
+    d = V.decide(base, cand, info=("premium",))
+    assert [r["verdict"] for r in d["rows"]] == ["info", "same"]
+    assert d["adopt"] is False          # verda is only "same"
+    cand2 = {("leader", "verda-ds"): ok, ("leader", "premium"): worse}
+    assert V.decide(base, cand2, info=("premium",))["adopt"] is True

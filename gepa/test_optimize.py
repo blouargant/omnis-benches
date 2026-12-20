@@ -90,3 +90,13 @@ def test_prepare_skips_dropped_prompt_texts(tmp_path):
     prep = optimize.prepare(optimize.load_config(cfg), prompts=cat)
     assert list(prep["seeds"]) == ["prompt:block.choice"]
     assert list(prep["reach"]) == ["prompt:block.choice"]
+
+
+def test_config_verda_keys(tmp_path):
+    cfg = tmp_path / "run.json"
+    cfg.write_text(json.dumps({"name": "x", "omnis_ref": "develop",
+                               "components": ["instruction:leader"],
+                               "models": ["verda-ds", "premium"], "info_models": ["premium"]}))
+    c = optimize.load_config(cfg)
+    assert c["verdict_models"] == ["verda-ds"] and c["info_models"] == ["premium"]
+    assert c["merge"] is None
