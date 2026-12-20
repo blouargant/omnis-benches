@@ -82,10 +82,11 @@ def write(reports_dir, name, date, config, seeds, best, frontier, decision, spen
               "added to train only.", ""]
         L += [f"- rejected, {r}: {c}" for r, c in sorted(rej.items())] or ["(none rejected)"]
     if diagnose is not None:
-        n = diagnose["diagnosed"]
+        n = diagnose["confirmed"] + diagnose["rejected"]
         L += ["", "## Failure diagnosis", "",
               f"{n} failed records diagnosed, {diagnose['confirmed']} causes confirmed by the reviewer, "
-              f"{diagnose['rejected']} rejected; confirm rate "
+              f"{diagnose['rejected']} rejected, {diagnose.get('failed', 0)} failed (error or unreadable reply); "
+              "confirm rate "
               + (f"{diagnose['confirmed'] / n:.0%}" if n else "n/a") + "."
               + (" Offline: causes written to causes.jsonl, none used." if diagnose.get("offline") else "")]
     L += ["", "## Validation scores of the candidates", "", "| candidate | val score |", "|---|---|"]

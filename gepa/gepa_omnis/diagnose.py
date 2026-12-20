@@ -8,12 +8,14 @@ task's fact patterns, forbidden patterns or scripted sub-agent replies.
 """
 import hashlib
 import json
+import logging
 import re
 import threading
 from pathlib import Path
 
 from . import guards, score
 
+log = logging.getLogger("gepa_omnis")
 ANSWER_CHARS = score.ANSWER_CHARS
 REQUEST_CHARS = score.REQUEST_CHARS
 
@@ -84,11 +86,11 @@ class Diagnoser:
         self.chat, self.reviewer, self.deny = chat, reviewer, set(deny)
         self.max_per_step, self.offline, self.causes_path = max_per_step, offline, causes_path
         self.stop = stop            # callable -> True once the search ceiling is reached
-        self.diagnosed = self.confirmed = self.rejected = 0
+        self.diagnosed = self.confirmed = self.rejected = self.failed = 0
         self._cache, self._lock = {}, threading.Lock()
 
     def stats(self):
-        return {"diagnosed": self.diagnosed, "confirmed": self.confirmed, "rejected": self.rejected}
+        return {"diagnosed": self.diagnosed, "confirmed": self.confirmed, "rejected": self.rejected, "failed": self.failed}
 
     def _write(self, row):
         if self.causes_path:
@@ -101,10 +103,13 @@ class Diagnoser:
         ident = _identity(rec, key)
         if ident in self._cache:
             return self._cache[ident]
-        cause = None
-        out = first_wrong_step(self.chat, rec, feedback)
-        self.diagnosed += 1
-        if out is not None:
+        try:
+            out = first_wrong_step(self.chat, rec, feedback)
+            if out is None:
+                self.failed += 1            # unreadable reply: not cached, may be retried
+                return None
+            self.diagnosed += 1
+            cause = None
             if self.offline:
                 self._write({"task": key, **out})
             elif guards.leaks(out["cause"], self.deny):
@@ -114,8 +119,10 @@ class Diagnoser:
                 cause = out["cause"]
             else:
                 self.rejected += 1
-        else:
-            self.rejected += 1
+        except Exception as e:              # advisory feature: never abort the run
+            log.warning("diagnosis failed for %s: %s", key, e)
+            self.failed += 1
+            return None
         self._cache[ident] = cause
         return cause
 

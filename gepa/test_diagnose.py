@@ -37,7 +37,7 @@ def test_confirmed_cause_in_feedback(tmp_path):
     d = Diagnoser(Stub(STEP), Stub("CONFIRM"))
     rows = run(tmp_path, d)
     assert "Confirmed cause: the instruction never says to check first" in rows[0]["Feedback"]
-    assert d.stats() == {"diagnosed": 1, "confirmed": 1, "rejected": 0}
+    assert d.stats() == {"diagnosed": 1, "confirmed": 1, "rejected": 0, "failed": 0}
 
 
 def test_rejected_cause_dropped(tmp_path):
@@ -66,11 +66,37 @@ def test_offline_writes_and_adds_nothing(tmp_path):
     assert rev.calls == []
 
 
-def test_no_leak_to_models():
-    chat = Stub(STEP)
-    first_wrong_step(chat, bad, "fb")
-    assert "SECRETPATTERN" not in chat.calls[0] and "SCRIPTEDREPLY" not in chat.calls[0]
-    assert "SECRETPATTERN" not in record_view(bad)
+def test_no_leak_to_models(tmp_path):
+    from gepa_omnis import score
+    r = rec(False, answer="wrong", leader_tools={"Read": 1}, facts={"missing": ["f"], "pattern": "SECRETPATTERN"},
+            forbidden_hits=["FORBIDDENPAT"], fake={"requests": [{"agent": "helper", "request": "ask x"}],
+                                                   "replies": ["SCRIPTEDREPLY"]})
+    it = Item("leader", "f.json", "t1", {"id": "t1", "prompt": "do it",
+              "facts": [{"id": "f", "pattern": "SECRETPATTERN"}], "forbidden": ["FORBIDDENPAT"],
+              "fake": {"helper": [{"reply": "SCRIPTEDREPLY"}]}})
+    gen, rev = Stub(STEP), Stub("CONFIRM")
+    Diagnoser(gen, rev).causes(it, [r], score.feedback(it, [r]), 1)
+    for p in gen.calls + rev.calls:
+        for w in ("SECRETPATTERN", "SCRIPTEDREPLY", "FORBIDDENPAT"):
+            assert w not in p
+    assert rev.calls and "ask x" in gen.calls[0]
+
+
+class Boom:
+    def __call__(self, prompt):
+        raise OSError("429")
+
+
+def test_errors_contained_and_not_cached(tmp_path):
+    for d in (Diagnoser(Boom(), Stub("CONFIRM")), Diagnoser(Stub(STEP), Boom())):
+        assert "Confirmed" not in run(tmp_path, d)[0]["Feedback"]
+        assert d.failed == 1 and d.rejected == 0 and d._cache == {}
+
+
+def test_unparseable_is_failed_not_rejected(tmp_path):
+    d = Diagnoser(Stub("no idea"), Stub("CONFIRM"))
+    run(tmp_path, d)
+    assert d.failed == 1 and d.rejected == 0 and d.diagnosed == 0
 
 
 def test_cap_cache_and_stop(tmp_path):
@@ -110,5 +136,5 @@ def test_review_cost_charged_as_review(tmp_path):
 def test_report_confirm_rate(tmp_path):
     p = report.write(tmp_path, "n", "2026-01-01", {"components": ["a"], "models": ["m"]}, {"a": "x"},
                      {"a": "x"}, [(0, 0.5)], {"adopt": False, "rows": []}, {"eval": 1.0}, "",
-                     diagnose={"diagnosed": 4, "confirmed": 3, "rejected": 1})
-    assert "confirm rate 75%" in p.read_text()
+                     diagnose={"diagnosed": 4, "confirmed": 3, "rejected": 1, "failed": 2})
+    assert "confirm rate 75%" in p.read_text() and "2 failed" in p.read_text()
