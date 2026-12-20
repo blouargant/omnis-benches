@@ -1,0 +1,15 @@
+{
+ "name": "rayo-coding",
+ "omnis_ref": "develop",
+ "components": ["instruction:coder"],
+ "models": ["verda-ds", "premium"],
+ "verdict_models": ["verda-ds"],
+ "info_models": ["premium"],
+ "merge": "overlays/verda",
+ "heldout_ok_missing": ["coder"],
+ "repeat_search": 2,
+ "repeat_heldout": 5,
+ "workers": 3,
+ "max_metric_calls": 150,
+ "ceiling_usd": 25
+}
