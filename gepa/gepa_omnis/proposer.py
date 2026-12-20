@@ -65,6 +65,8 @@ def apply_rule_op(text, op):
         raise ValueError("the operation must start with ADD:, NARROW: or REMOVE: followed by text")
     kind, arg = m.group(1), m.group(2).strip()
     if kind == "ADD":
+        if len(guards.units(arg)) != 1:
+            raise ValueError("ADD must be exactly one sentence")
         body = text.rstrip("\n")
         tail = text[len(body):]
         return body + ("\n" if body else "") + arg + (tail or "")
@@ -75,23 +77,30 @@ def apply_rule_op(text, op):
         old, new = (s.strip() for s in arg.split("=>", 1))
         if not new:
             raise ValueError("NARROW has an empty new sentence")
+        new = guards._BLOCK.sub("", new, count=1).strip()
+        if len(guards.units(new)) != 1:
+            raise ValueError("NARROW's new text must be exactly one sentence")
+    old = guards._BLOCK.sub("", old, count=1)     # the list marker is not part of a sentence
     target = guards.norm_space(old)
-    for a, b in guards.unit_spans(text):
-        marker = guards._BLOCK.match(text[a:b])
-        if marker and guards.norm_space(text[a:b]) != target and \
-                guards.norm_space(text[a + marker.end():b]) == target:
-            a += marker.end()      # the model dropped the bullet marker: keep it
-        if guards.norm_space(text[a:b]) == target:
-            if new is None:
-                # drop the unit with the whitespace that joined it to the next
-                end = b
-                while end < len(text) and text[end] in " \t":
-                    end += 1
-                if end < len(text) and text[end] == "\n" and (a == 0 or text[a - 1] == "\n"):
-                    end += 1
-                return text[:a] + text[end:]
+    for a, b, g0, g1, whole in guards.unit_details(text):
+        if guards.norm_space(text[a:b]) != target:
+            continue
+        if new is not None:
             return text[:a] + new + text[b:]
-    raise ValueError(f"the sentence to {kind.lower()} is not in the current text: {old[:120]!r}")
+        if whole:    # the item's only sentence: drop the whole item/line
+            end = g1
+            if end < len(text) and text[end:end + 1] == "\r":
+                end += 1
+            if text[end:end + 1] == "\n":
+                end += 1
+            start = text.rfind("\n", 0, g0) + 1
+            return text[:start] + text[end:]
+        end = b
+        while end < len(text) and text[end] in " \t\n":
+            end += 1
+        return text[:a] + text[end:]
+    raise ValueError(f"the sentence to {kind.lower()} is not in the current text "
+                     f"(it must be exactly one sentence): {old[:120]!r}")
 
 
 class GuardedProposer:

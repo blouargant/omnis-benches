@@ -101,7 +101,6 @@ def test_apply_add_appends_sentence():
 
 def test_apply_narrow_replaces_exact_sentence():
     t = "Coordinate the squad. Delegate  evidence\nto the investigator.\n- Answer in one paragraph.\n"
-    out = P.apply_rule_op(t, "NARROW: Answer in one paragraph. => Answer in one paragraph, unless asked.")
     out = P.apply_rule_op(t, "NARROW: Answer in one paragraph. => Answer briefly.")
     assert out.endswith("- Answer briefly.\n")
     out = P.apply_rule_op(t, "NARROW: Coordinate the squad. => Coordinate the squad when it has members.")
@@ -145,3 +144,43 @@ def test_rule_mode_length_and_leak(tmp_path):
 
 def test_rewrite_default_unchanged(tmp_path):
     assert make(Scripted(), tmp_path=tmp_path).mode == "rewrite"
+
+
+def test_block_line_sentences_are_counted():
+    import pytest
+    with pytest.raises(ValueError):
+        P.apply_rule_op("A.\n", "ADD: - New a. New b. New c.")
+    with pytest.raises(ValueError):
+        P.apply_rule_op("- Rule one. Extra sentence here.\n",
+                        "NARROW: - Rule one. Extra sentence here. => - Totally different. Rewritten wholesale. Yes.")
+    out = P.apply_rule_op("1. Rule one. Extra sentence here.\n",
+                          "NARROW: Extra sentence here. => Extra, only when asked.")
+    assert out == "1. Rule one. Extra, only when asked.\n"
+    assert P.apply_rule_op("- Only one.\n- Two.\n", "REMOVE: Only one.") == "- Two.\n"
+
+
+def test_wrapped_paragraph_and_bullet():
+    from gepa_omnis import guards
+    t = "Delegate evidence early because\nit saves cost. Next.\n- Bullet that wraps\n  over two lines. Second.\n"
+    assert guards.units(t) == ["Delegate evidence early because it saves cost.", "Next.",
+                               "Bullet that wraps over two lines.", "Second."]
+    out = P.apply_rule_op(t, "REMOVE: Delegate evidence early because it saves cost.")
+    assert out.startswith("Next.\n")
+    out = P.apply_rule_op(t, "NARROW: Bullet that wraps over two lines. => Bullet.")
+    assert "- Bullet. Second." in out
+
+
+def test_real_seeds_are_split():
+    import re
+    from pathlib import Path
+    from gepa_omnis import guards
+    root = Path(__file__).resolve().parents[2] / "omnis" / "registry" / "agents"
+    found = 0
+    for n in ("leader", "k8s_leader", "coder"):
+        f = root / n / "instruction.md"
+        if not f.is_file():
+            continue
+        found += 1
+        for u in guards.units(f.read_text(encoding="utf-8")):
+            ends = len(re.findall(r"[.!?]\s", u))
+            assert not (len(u) > 400 and ends >= 2), u[:80]
