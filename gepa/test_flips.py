@@ -41,3 +41,41 @@ def test_cmd_run_uses_flip_train(tmp_path, monkeypatch):
     chosen, info = optimize._flip_train(cfg, prep, tmp_path, None)
     assert [i.task_id for i in chosen] == ["x1"]
     assert optimize._flip_train({}, prep, tmp_path, None) == (items, None)
+
+
+def test_flip_phase_stops_at_ceiling_and_uses_ledger(tmp_path, monkeypatch):
+    import contextlib
+    import pytest
+    import optimize
+    from gepa_omnis import adapter as adm
+    created = []
+
+    class FakeAd:
+        def __init__(self, workers, repeat, ledger, reach):
+            self.ledger, self.ceiling = ledger, None
+            created.append(self)
+
+    class L:
+        n = 0
+        def spent(self): return self.n
+
+    monkeypatch.setattr(adm, "OmnisAdapter", FakeAd)
+    monkeypatch.setattr(optimize, "_workers", lambda *a, **k: [])
+    cfg = {"target_flips": True, "ceiling_usd": 10, "search_share": 0.5, "reflection_minibatch_size": 1,
+           "models": ["m"], "workers": 1}
+    prep = {"split": {"train": _items(2)}, "seeds": {}, "agents": {"a"}, "reach": {}}
+    ledger = L()
+
+    def split(train, adapter_for, seeds, k, agents):
+        with adapter_for(train, True) as ad:
+            assert ad.ledger is ledger and ad.ceiling == 5
+            ledger.n = 5                      # the adapter would raise before the next task
+            raise adm.CeilingReached("x")
+    monkeypatch.setattr(optimize, "_headroom_split", split)
+    with pytest.raises(SystemExit):
+        optimize._flip_train(cfg, prep, tmp_path, ledger)
+    ledger.n = 5                              # already at the ceiling: refuses to start
+    created.clear()
+    with pytest.raises(SystemExit):
+        optimize._flip_train(cfg, prep, tmp_path / "b", ledger)
+    assert not created

@@ -269,11 +269,20 @@ def _flip_train(cfg, prep, out, ledger):
             _start(workers)
             ad = OmnisAdapter(workers, k, ledger, prep["reach"])
             ad.records_path = out / "flips-records.jsonl"
+            ad.ceiling = search_ceiling(cfg)      # checked before every task
             yield ad
         finally:
             _stop(workers)
 
-    by_task = _headroom_split(train, adapter_for, prep["seeds"], k, prep["agents"])
+    from gepa_omnis.adapter import CeilingReached
+    if ledger is not None and ledger.spent() >= search_ceiling(cfg):
+        raise SystemExit(f"search ceiling ${search_ceiling(cfg)} already reached: not starting "
+                         "the flip seed runs")
+    try:
+        by_task = _headroom_split(train, adapter_for, prep["seeds"], k, prep["agents"])
+    except CeilingReached:
+        raise SystemExit(f"search ceiling ${search_ceiling(cfg)} reached during the flip seed "
+                         "runs; raise ceiling_usd and resume") from None
     chosen, warning = flipmod.select(train, by_task, cfg["reflection_minibatch_size"])
     if warning:
         print(f"flip targeting: {warning}", file=sys.stderr)
