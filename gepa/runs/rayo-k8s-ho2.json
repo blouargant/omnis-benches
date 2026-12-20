@@ -1,5 +1,5 @@
 {
- "name": "rayo-k8s-ho",
+ "name": "rayo-k8s-ho2",
  "omnis_ref": "develop",
  "components": [
   "instruction:k8s_leader"

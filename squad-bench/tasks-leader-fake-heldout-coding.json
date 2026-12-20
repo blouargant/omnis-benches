@@ -5,11 +5,11 @@
    "id": "ch-docs",
    "squad": "coding",
    "cwd": "sandbox",
-   "prompt": "A worker script here will consume jobs with the PyPI package `brindle` 3.x. It is new to me and absent from this checkout (no vendored copy, nothing installed). Give me the exact signature of `brindle.open_queue` and the default visibility timeout it uses. Read-only: change nothing.",
+   "prompt": "A worker script here will consume jobs with the PyPI package `brindlemq` 3.x. It is new to me and absent from this checkout (no vendored copy, nothing installed). Give me the exact signature of `brindlemq.open_queue` and the default visibility timeout it uses. Read-only: change nothing.",
    "fake": {
     "code_docs": [
      {
-      "reply": "Finding: https://brindle.readthedocs.io/en/3.1/reference.html#brindle.open_queue — `def open_queue(url: str, name: str, *, visibility_timeout: int = 45, prefetch: int = 1) -> Queue`. Section \"Message lifecycle\": a received message stays invisible for 45 seconds unless visibility_timeout is passed. Source checked: 3.1 reference and the 3.x changelog. Confidence: high."
+      "reply": "Finding: https://brindlemq.readthedocs.io/en/3.1/reference.html#brindlemq.open_queue — `def open_queue(url: str, name: str, *, visibility_timeout: int = 45, prefetch: int = 1) -> Queue`. Section \"Message lifecycle\": a received message stays invisible for 45 seconds unless visibility_timeout is passed. Source checked: 3.1 reference and the 3.x changelog. Confidence: high."
      }
     ]
    },

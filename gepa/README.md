@@ -56,3 +56,21 @@ across a resume), `records.jsonl` (every bench record), `proposals.jsonl` (every
 proposal and why it was refused), `run.log`, `best.json`, `best.patch`.
 
 Tests: `.venv/bin/python -m pytest gepa -q` (no network).
+
+## Campaigns of arms (`arms.py`)
+
+`arms.py <campaign.json> [--only <arm>]` runs phase B of the Rayo study
+(`gepa/runs/campaign-rayo.json`): each arm adds feature keys to the target run
+configs and runs `optimize.cmd_run` `runs` times per target, in-process, into
+`gepa/out/<target>-<arm>-r<i>/` (a finished run's `result.json` is reused, so a
+campaign resumes). After an arm, `campaign.decide_feature` compares its mean
+held-out gain on `verdict_model` (candidate − seed, in points) and its cost per
+run with the **reference arm** — vanilla, or the last arm whose feature was
+kept: kept at ≥ +5 points on every target and ≤ 1.5× the cost, dropped at ≤ 0
+on every target, undecided otherwise. A feature not kept is off for the arms
+that follow. The arm's table is written (or replaced) in the `report`.
+
+Budget: every ledger under `gepa/out/rayo-*` counts against `budget_usd`; a run
+is not started when `run_estimate_usd` does not fit, and a started run's
+`ceiling_usd` is the smaller of its config's and what is left.
+`--only <arm>` runs one arm; earlier arms must already have their results.
