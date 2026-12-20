@@ -52,7 +52,7 @@ def _text_diff(a, b):
                                         "seed", "best"))
 
 
-def write(reports_dir, name, date, config, seeds, best, frontier, decision, spend, patch_text):
+def write(reports_dir, name, date, config, seeds, best, frontier, decision, spend, patch_text, flips=None):
     reports_dir = Path(reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / f"gepa-{name}-{date}.md"
@@ -69,6 +69,11 @@ def write(reports_dir, name, date, config, seeds, best, frontier, decision, spen
     for r in decision["rows"]:
         L.append(f"| {r['agent']} | {r['model']} | {r['base_mean']} | "
                  f"{r['base_lo']}–{r['base_hi']} | {r['cand_mean']} | {r['verdict']} |")
+    if flips is not None:
+        L += ["", "## Flip targeting", "",
+              f"Seed run {flips['k']}x on train; GEPA trained on the flip tasks (0 < pass rate < 1)"
+              if not flips.get("warning") else f"Fallback to the full train set: {flips['warning']}", ""]
+        L += [f"- {t}" for t in flips["flips"]] or ["(no flip task)"]
     L += ["", "## Validation scores of the candidates", "", "| candidate | val score |", "|---|---|"]
     L += [f"| {i} | {s:.3f} |" for i, s in frontier]
     L += ["", "## Best texts against the seed", ""]

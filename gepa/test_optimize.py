@@ -126,7 +126,7 @@ def test_cmd_run_returns_its_verdict(tmp_path, monkeypatch):
     cand = {("coder", "verda-ds"): {"t": [True, True]}}
     monkeypatch.setattr(optimize, "_heldout_phase", lambda *a: (base, cand))
     monkeypatch.setattr(optimize.report, "patch", lambda *a: "")
-    monkeypatch.setattr(optimize.report, "write", lambda *a: tmp_path / "r.md")
+    monkeypatch.setattr(optimize.report, "write", lambda *a, **k: tmp_path / "r.md")
     cfg = dict(optimize.DEFAULTS, name="r1", omnis_ref="develop", components=["instruction:coder"],
                models=["verda-ds"], verdict_models=["verda-ds"])
     res = optimize.cmd_run(cfg)

@@ -19,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from gepa_omnis import components, guards, headroom, report, score, suites, verdict  # noqa: E402
+from gepa_omnis import components, flips as flipmod, guards, headroom, report, score, suites, verdict  # noqa: E402
 from gepa_omnis.ledger import DollarStopper, Ledger  # noqa: E402
 
 DEFAULTS = {"omnis_src": "../omnis", "repeat_search": 2, "repeat_heldout": 5, "workers": 2,
@@ -245,6 +245,44 @@ def cmd_headroom(cfg, k=5):
     print(f"report: {path}")
 
 
+def _flip_train(cfg, prep, out, ledger):
+    """(train items, flip info|None). The seed runs flip_k times on train; reused on resume."""
+    import contextlib
+    from gepa_omnis.adapter import OmnisAdapter
+    train = prep["split"]["train"]
+    if not cfg.get("target_flips"):
+        return train, None
+    saved = flipmod.load(out)
+    if saved is not None:
+        names = set(saved["flips"])
+        chosen = [i for i in train if flipmod.key(i) in names]
+        if saved.get("warning") or not chosen:
+            chosen = train
+        return chosen, saved
+    k = cfg.get("flip_k", 5)
+
+    @contextlib.contextmanager
+    def adapter_for(items, fake):
+        workers = _workers(cfg, prep, out / "work", cfg["models"][0], cfg["workers"], fake,
+                           0 if fake else cfg["workers"])
+        try:
+            _start(workers)
+            ad = OmnisAdapter(workers, k, ledger, prep["reach"])
+            ad.records_path = out / "flips-records.jsonl"
+            yield ad
+        finally:
+            _stop(workers)
+
+    by_task = _headroom_split(train, adapter_for, prep["seeds"], k, prep["agents"])
+    chosen, warning = flipmod.select(train, by_task, cfg["reflection_minibatch_size"])
+    if warning:
+        print(f"flip targeting: {warning}", file=sys.stderr)
+        logging.warning("flip targeting: %s", warning)
+    names = headroom.summarize(by_task)["flips"]
+    flipmod.save(out, k, names, warning)
+    return chosen, {"k": k, "flips": sorted(names), "warning": warning}
+
+
 def cmd_run(cfg):
     import gepa
     from gepa_omnis import llm
@@ -261,13 +299,14 @@ def cmd_run(cfg):
     keep_check = llm.from_omnis(prep["src"], cfg["keep_check_ref"], ledger, "keep_check")
     proposer = GuardedProposer(reflection, keep_check, prep["seeds"], prep["deny"], prep["keep"],
                                prep["reach"], out / "proposals.jsonl")
+    train, flip_info = _flip_train(cfg, prep, out, ledger)
     workers = _workers(cfg, prep, out / "work", cfg["models"][0], cfg["workers"])
     try:
         _start(workers)
         adapter = OmnisAdapter(workers, cfg["repeat_search"], ledger, prep["reach"])
         adapter.records_path = out / "records.jsonl"
         result = gepa.optimize(
-            seed_candidate=prep["seeds"], trainset=prep["split"]["train"], valset=prep["split"]["val"],
+            seed_candidate=prep["seeds"], trainset=train, valset=prep["split"]["val"],
             adapter=adapter, reflection_lm=reflection, custom_candidate_proposer=proposer,
             frontier_type="instance", reflection_minibatch_size=cfg["reflection_minibatch_size"],
             max_metric_calls=cfg["max_metric_calls"],
@@ -283,7 +322,7 @@ def cmd_run(cfg):
     (out / "best.patch").write_text(patch_text, encoding="utf-8")
     frontier = list(enumerate(result.val_aggregate_scores))
     path = report.write(HERE.parent / "reports", cfg["name"], datetime.date.today().isoformat(),
-                        cfg, prep["seeds"], best, frontier, decision, ledger.by_kind(), patch_text)
+                        cfg, prep["seeds"], best, frontier, decision, ledger.by_kind(), patch_text, flips=flip_info)
     print(f"report: {path}\npatch:  {out / 'best.patch'}\nadopt:  {decision['adopt']}")
     return {"adopt": decision["adopt"], "rows": decision["rows"], "spent": ledger.spent(), "out": str(out)}
 
