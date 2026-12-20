@@ -40,3 +40,24 @@ class _Ctx:
     def __init__(self, calls, fake): calls.append(fake)
     def __enter__(self): return object()
     def __exit__(self, *a): return False
+
+
+def test_splits_persist_and_resume(tmp_path):
+    def res(s):
+        return {"summary": headroom.summarize({"a": [True, False]}), "cost": 1.0, "evaluations": 2}
+    seen = []
+
+    def boom(s):
+        seen.append(s)
+        if s == "val":
+            raise RuntimeError("infra")
+        return res(s)
+    try:
+        optimize._headroom_splits(["train", "val", "heldout"], boom, tmp_path)
+        assert False
+    except RuntimeError:
+        pass
+    assert list(json.loads((tmp_path / "headroom.json").read_text())["splits"]) == ["train"]
+    seen.clear()
+    out = optimize._headroom_splits(["train", "val", "heldout"], lambda s: (seen.append(s), res(s))[1], tmp_path)
+    assert seen == ["val", "heldout"] and list(out) == ["train", "val", "heldout"]

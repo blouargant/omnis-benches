@@ -46,3 +46,18 @@ def write(reports_dir, out_dir, name, date, k, model, splits, spend):
             "splits": {s: {**d, "qualifies": qualifies(d["summary"])} for s, d in splits.items()}}
     (out_dir / "headroom.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     return path
+
+
+def load_partial(out_dir):
+    p = Path(out_dir) / "headroom.json"
+    if not p.exists():
+        return {}
+    return {s: {k: v for k, v in d.items() if k != "qualifies"}
+            for s, d in json.loads(p.read_text(encoding="utf-8")).get("splits", {}).items()}
+
+
+def save_partial(out_dir, splits):
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "headroom.json").write_text(json.dumps({"partial": True, "splits": splits}, indent=1),
+                                           encoding="utf-8")

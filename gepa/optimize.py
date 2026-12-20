@@ -193,6 +193,19 @@ def _headroom_split(items, adapter_for, seeds, k, agents):
     return by_task
 
 
+def _headroom_splits(names, measure, out):
+    """Measure each split once; each result is persisted to headroom.json as soon as
+    it is done, and a split already there is not re-run after an interruption."""
+    splits = headroom.load_partial(out)
+    for s in names:
+        if s in splits:
+            print(f"headroom: {s} already measured, skipped", file=sys.stderr)
+            continue
+        splits[s] = measure(s)
+        headroom.save_partial(out, splits)
+    return splits
+
+
 def cmd_headroom(cfg, k=5):
     import contextlib
     from gepa_omnis.adapter import OmnisAdapter
@@ -215,12 +228,13 @@ def cmd_headroom(cfg, k=5):
         finally:
             _stop(workers)
 
-    splits = {}
-    for s in suites.SPLITS:
+    def measure(s):
         before = ledger.spent()
         by_task = _headroom_split(prep["split"][s], adapter_for, prep["seeds"], k, prep["agents"])
-        splits[s] = {"summary": headroom.summarize(by_task), "cost": ledger.spent() - before,
-                     "evaluations": sum(len(v) for v in by_task.values())}
+        return {"summary": headroom.summarize(by_task), "cost": ledger.spent() - before,
+                "evaluations": sum(len(v) for v in by_task.values())}
+
+    splits = _headroom_splits(suites.SPLITS, measure, out)
     path = headroom.write(HERE.parent / "reports", out, cfg["name"], datetime.date.today().isoformat(),
                           k, model, splits, ledger.spent())
     print(f"report: {path}")
