@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Phase B of the Rayo study: run the arms of a campaign and decide each feature.
 
-  arms.py <campaign.json> [--only <arm>]
+  arms.py <campaign.json> [--only <arm>] [--parallel N]
+
+With --parallel N, the missing runs of an arm (one per target and repetition)
+run N at a time, each in its own process (`--unit <target>:<i>`) on its own
+ports (the target's port_base + slot * PORT_STEP); the arm is decided once all
+of them have their result. N x the targets' workers must stay within the
+provider's concurrency (Verda: 6, so N=2 with 3 workers).
 
 campaign.json = {"targets": [run configs], "arms": [{"name", "features": {...}}],
                  "runs": 2, "budget_usd": 150, "run_estimate_usd": 5,
@@ -17,7 +23,9 @@ is left. Needs the credentials in the environment (`set -a; . ./.env; set +a`).
 """
 import argparse
 import json
+import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +36,7 @@ from gepa_omnis.ledger import Ledger  # noqa: E402
 
 OUT = HERE / "out"
 DEFAULT_REPORT = HERE.parent / "reports" / "gepa-rayo-phaseB-2026-12.md"
+PORT_STEP = 200     # a slot's ports: 3 workers use 6, the prompt catalogue worker index 90 uses +180
 
 
 def _path(p, base):
@@ -40,7 +49,7 @@ def _load_targets(camp, base):
     return [optimize.load_config(_path(t, base)) for t in camp["targets"]]
 
 
-def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features):
+def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features, port_offset=0):
     rname = f"{tcfg['name']}-{arm_name}-r{i}"
     out = OUT / rname
     res_path = out / "result.json"
@@ -55,6 +64,7 @@ def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features):
         raise SystemExit(f"study budget of ${budget.total:.0f} spent: not resuming {rname}")
     cfg = dict(tcfg, **feats)
     cfg["name"] = rname
+    cfg["port_base"] = int(tcfg.get("port_base", 18900)) + port_offset
     cfg["ceiling_usd"] = C.run_ceiling(tcfg["ceiling_usd"], budget, already)
     print(f"arms: {rname} (ceiling ${cfg['ceiling_usd']:.2f}, features {sorted(feats)})", file=sys.stderr)
     res = run_fn(cfg)
@@ -65,7 +75,40 @@ def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features):
     return stored
 
 
-def run_campaign(camp, run_fn, only=None, base=HERE.parent):
+def _launch(campaign_path, arm, unit, slot):
+    """Run one unit in a child process; its log goes next to the run's output."""
+    tname, i = unit
+    log = OUT / f"{tname}-{arm}-r{i}.arms.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(Path(__file__).resolve()), str(campaign_path), "--only", arm,
+           "--unit", f"{tname}:{i}", "--port-offset", str(slot * PORT_STEP)]
+    with log.open("a") as f:
+        return subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT).returncode
+
+
+def _run_parallel(missing, parallel, launch):
+    """Run the units N at a time; a unit keeps the slot it was given (distinct ports)."""
+    free = list(range(parallel))
+    import threading
+    lock = threading.Lock()
+
+    def one(unit):
+        with lock:
+            slot = free.pop(0)
+        try:
+            return unit, launch(unit, slot)
+        finally:
+            with lock:
+                free.append(slot)
+    with ThreadPoolExecutor(max_workers=parallel) as pool:
+        codes = list(pool.map(one, missing))
+    failed = [f"{t}:{i} (exit {c})" for (t, i), c in codes if c != 0]
+    if failed:
+        raise SystemExit("arms: runs failed: " + ", ".join(failed) + " (see gepa/out/*.arms.log)")
+
+
+def run_campaign(camp, run_fn, only=None, base=HERE.parent, unit=None, port_offset=0,
+                 parallel=1, launch=None):
     arms = camp["arms"]
     names = [a["name"] for a in arms]
     if only is not None and only not in names:
@@ -84,6 +127,18 @@ def run_campaign(camp, run_fn, only=None, base=HERE.parent):
         feats = C.base_features(arms, idx, decisions)
         feats.update(arm.get("features") or {})
         execute = only is None or name == only
+        if execute and unit is not None:
+            tcfg = next((t for t in targets if t["name"] == unit[0]), None)
+            if tcfg is None:
+                raise SystemExit(f"--unit {unit[0]}: no such target")
+            _run_one(tcfg, name, unit[1], feats, budget, estimate, run_fn,
+                     arm.get("features") or {}, port_offset)
+            return {"summaries": summaries, "decisions": decisions, "spent": budget.spent()}
+        if execute and parallel > 1:
+            missing = [(t["name"], i) for t in targets for i in range(1, runs + 1)
+                       if not (OUT / f"{t['name']}-{name}-r{i}" / "result.json").exists()]
+            if missing:
+                _run_parallel(missing, parallel, lambda u, s, n=name: launch(n, u, s))
         by_target = {}
         for tcfg in targets:
             results = []
@@ -110,10 +165,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("campaign")
     ap.add_argument("--only", help="run this arm only (earlier arms must have their results)")
+    ap.add_argument("--parallel", type=int, default=1, help="runs of an arm at a time (own processes)")
+    ap.add_argument("--unit", help=argparse.SUPPRESS)          # <target>:<i>, used by --parallel
+    ap.add_argument("--port-offset", type=int, default=0, help=argparse.SUPPRESS)
     a = ap.parse_args()
     import optimize
     camp = json.loads(Path(a.campaign).read_text(encoding="utf-8"))
-    res = run_campaign(camp, optimize.cmd_run, only=a.only)
+    unit = None
+    if a.unit:
+        if not a.only:
+            raise SystemExit("--unit needs --only")
+        t, _, i = a.unit.rpartition(":")
+        unit = (t, int(i))
+    res = run_campaign(camp, optimize.cmd_run, only=a.only, unit=unit, port_offset=a.port_offset,
+                       parallel=a.parallel,
+                       launch=lambda arm, u, s: _launch(a.campaign, arm, u, s))
     print(json.dumps({"decisions": res["decisions"], "spent": round(res["spent"], 2)}, indent=1))
 
 

@@ -140,3 +140,44 @@ def test_run_stopped_at_capped_ceiling_then_campaign_refuses(tmp_path, monkeypat
     with pytest.raises(SystemExit) as e:
         arms.run_campaign(camp, again)
     assert "budget" in str(e.value) and again.cfgs == []
+
+
+def test_unit_runs_one_run_on_offset_ports_and_decides_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(arms, "OUT", tmp_path / "out")
+    t1, t2 = _target(tmp_path, "rayo-a"), _target(tmp_path, "rayo-b")
+    camp = json.loads(_campaign(tmp_path, [t1, t2], ARMS[:1]).read_text())
+    fake = FakeRun(tmp_path / "out", {"vanilla": 0})
+    arms.run_campaign(camp, fake, only="vanilla", unit=("rayo-b", 2), port_offset=200)
+    assert [c["name"] for c in fake.cfgs] == ["rayo-b-vanilla-r2"]
+    assert fake.cfgs[0]["port_base"] == 18900 + 200
+    assert not (tmp_path / "report.md").exists()
+
+
+def test_parallel_runs_missing_units_on_distinct_slots_then_decides(tmp_path, monkeypatch):
+    monkeypatch.setattr(arms, "OUT", tmp_path / "out")
+    t1, t2 = _target(tmp_path, "rayo-a"), _target(tmp_path, "rayo-b")
+    camp = json.loads(_campaign(tmp_path, [t1, t2], ARMS[:2]).read_text())
+    fake = FakeRun(tmp_path / "out", {"vanilla": 0, "+flips": 10})
+    arms.run_campaign(camp, fake, only="vanilla")
+    child = FakeRun(tmp_path / "out", {"vanilla": 0, "+flips": 10})
+    seen = []
+
+    def launch(arm, unit, slot):
+        seen.append((arm, unit, slot))
+        arms.run_campaign(camp, child, only=arm, unit=unit, port_offset=slot * arms.PORT_STEP)
+        return 0
+    res = arms.run_campaign(camp, FakeRun(tmp_path / "out", {}), only="+flips", parallel=2,
+                            launch=launch)
+    assert sorted(u for _, u, _ in seen) == [("rayo-a", 1), ("rayo-a", 2), ("rayo-b", 1), ("rayo-b", 2)]
+    assert {s for _, _, s in seen} <= {0, 1}
+    assert {c["port_base"] for c in child.cfgs} <= {18900, 19100}
+    assert res["decisions"]["+flips"] == "kept"
+
+
+def test_parallel_reports_failed_units(tmp_path, monkeypatch):
+    monkeypatch.setattr(arms, "OUT", tmp_path / "out")
+    t1 = _target(tmp_path, "rayo-a")
+    camp = json.loads(_campaign(tmp_path, [t1], ARMS[:1]).read_text())
+    with pytest.raises(SystemExit, match="rayo-a:1"):
+        arms.run_campaign(camp, FakeRun(tmp_path / "out", {}), only="vanilla", parallel=2,
+                          launch=lambda arm, u, s: 1)
