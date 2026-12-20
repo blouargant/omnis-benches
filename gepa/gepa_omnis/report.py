@@ -52,7 +52,7 @@ def _text_diff(a, b):
                                         "seed", "best"))
 
 
-def write(reports_dir, name, date, config, seeds, best, frontier, decision, spend, patch_text, flips=None):
+def write(reports_dir, name, date, config, seeds, best, frontier, decision, spend, patch_text, flips=None, synth=None):
     reports_dir = Path(reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / f"gepa-{name}-{date}.md"
@@ -74,6 +74,13 @@ def write(reports_dir, name, date, config, seeds, best, frontier, decision, spen
               f"Seed run {flips['k']}x on train; GEPA trained on the flip tasks (0 < pass rate < 1)"
               if not flips.get("warning") else f"Fallback to the full train set: {flips['warning']}", ""]
         L += [f"- {t}" for t in flips["flips"]] or ["(no flip task)"]
+    if synth is not None:
+        rej = synth["rejected"]
+        L += ["", "## Task synthesis", "",
+              f"{synth['generated']} tasks generated, {sum(rej.values())} rejected by the filter, "
+              f"{synth['filtered']} seeded {synth['k']}x, {synth['kept']} kept (both passed and failed), "
+              "added to train only.", ""]
+        L += [f"- rejected, {r}: {c}" for r, c in sorted(rej.items())] or ["(none rejected)"]
     L += ["", "## Validation scores of the candidates", "", "| candidate | val score |", "|---|---|"]
     L += [f"| {i} | {s:.3f} |" for i, s in frontier]
     L += ["", "## Best texts against the seed", ""]

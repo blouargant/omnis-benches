@@ -39,15 +39,26 @@ def load(agents, heldout_ok_missing=()):
     return {a: tbl[a] for a in agents}
 
 
+def load_file(agent, task_file):
+    """The tasks of one squad-bench file as Items of `agent` (None: each task's
+    `gepa_agent`). `task_file` is relative to squad-bench, or absolute
+    (synthesised tasks live in the run's out dir)."""
+    data = json.loads((Path(BENCH_DIR) / task_file).read_text(encoding="utf-8"))
+    return [Item(agent or t["gepa_agent"], str(task_file), t["id"], t) for t in data["tasks"]]
+
+
 def items(agents, split):
     if split not in SPLITS:
         raise ValueError(split)
     tbl, out = _table(), []
     for agent in sorted(agents):
         for f in tbl[agent].get(split, []):
-            data = json.loads((Path(BENCH_DIR) / f).read_text(encoding="utf-8"))
-            out += [Item(agent, f, t["id"], t) for t in data["tasks"]]
+            out += load_file(agent, f)
     return out
+
+
+def squad(agent):
+    return _table()[agent]["squad"]
 
 
 def fake_agents(agents):

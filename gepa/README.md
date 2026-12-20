@@ -11,6 +11,17 @@ plan: `docs/superpowers/plans/2026-11-23-gepa-optimizer.md`.
 2. Starts `workers` bench servers (`squad-bench/setup-ab.sh`, `MODEL=tiered`),
    each with its own `fake_subagents.py`: the leader runs on the search model,
    its sub-agents are scripted.
+   Optional before the search (both off by default):
+   - `"synth": {"n": 9, "k": 5}` — task synthesis: the seed runs once on train,
+     the reflection model (ledger kind `synth`) writes `n` new scripted tasks per
+     agent that failed, in three versions (rule applies / does not apply / edge
+     case); a filter rejects any task that shares an 8-word phrase with a val or
+     held-out task, hits the denylist, has an invalid script or no
+     required fact / `expect_fake` gate, or dates a reply; the seed runs the rest
+     `k` times and only tasks that both passed and failed join **train** (never
+     val or held-out). Kept in `out/<name>/synth-tasks.json` (resume reuses it).
+   - `"target_flips": true` — the seed runs `flip_k` times on train (after
+     synthesis when both are on) and GEPA trains on the flipping tasks only.
 3. GEPA evaluates candidates on the `train` and `val` tasks of `suites.json`:
    each candidate is written into the servers' user layer and hot-reloaded (a
    reload that does not take stops the run). Proposals come from the reflection

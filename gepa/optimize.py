@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from gepa_omnis import components, flips as flipmod, guards, headroom, report, score, suites, verdict  # noqa: E402
+from gepa_omnis import synth as synthmod  # noqa: E402
 from gepa_omnis.ledger import DollarStopper, Ledger  # noqa: E402
 
 DEFAULTS = {"omnis_src": "../omnis", "repeat_search": 2, "repeat_heldout": 5, "workers": 2,
@@ -245,11 +246,11 @@ def cmd_headroom(cfg, k=5):
     print(f"report: {path}")
 
 
-def _flip_train(cfg, prep, out, ledger):
+def _flip_train(cfg, prep, out, ledger, train=None):
     """(train items, flip info|None). The seed runs flip_k times on train; reused on resume."""
     import contextlib
     from gepa_omnis.adapter import OmnisAdapter
-    train = prep["split"]["train"]
+    train = prep["split"]["train"] if train is None else train
     if not cfg.get("target_flips"):
         return train, None
     saved = flipmod.load(out)
@@ -292,6 +293,125 @@ def _flip_train(cfg, prep, out, ledger):
     return chosen, {"k": k, "flips": sorted(names), "warning": warning}
 
 
+SYNTH_FAILURES = "synth-failures.json"
+SYNTH_MAX_FAILURES = 6      # per agent, in the generation prompt
+
+
+def _seed_adapter(cfg, prep, out, ledger, repeat, records):
+    """adapter_for(items, fake): seed workers on the search model, gated by the search ceiling."""
+    import contextlib
+    from gepa_omnis.adapter import OmnisAdapter
+
+    @contextlib.contextmanager
+    def adapter_for(items, fake):
+        workers = _workers(cfg, prep, out / "work", cfg["models"][0], cfg["workers"], fake,
+                           0 if fake else cfg["workers"])
+        try:
+            _start(workers)
+            ad = OmnisAdapter(workers, repeat, ledger, prep["reach"])
+            ad.records_path = out / records
+            ad.ceiling = search_ceiling(cfg)      # checked before every task
+            yield ad
+        finally:
+            _stop(workers)
+    return adapter_for
+
+
+def _seed_failures(cfg, prep, out, ledger, train):
+    """{agent: [feedback of a failed train task]}: the seed once on train
+    (repeat_search runs per task). Reused on resume."""
+    saved = synthmod.load(out, SYNTH_FAILURES)
+    if saved is not None:
+        return saved
+    adapter_for = _seed_adapter(cfg, prep, out, ledger, cfg["repeat_search"], "synth-records.jsonl")
+    fails = {}
+    for part, fake in zip(split_heldout(train), (True, False)):
+        if not part:
+            continue
+        with adapter_for(part, fake) as ad:
+            batch = ad.evaluate(part, prep["seeds"], capture_traces=True)
+        for traj, sc in zip(batch.trajectories, batch.scores):
+            if sc < 1:
+                fails.setdefault(traj["item"].agent, []).append(score.feedback(traj["item"], traj["records"]))
+    synthmod.save(out, SYNTH_FAILURES, fails)
+    return fails
+
+
+def _synth_items(out):
+    return suites.load_file(None, str(out / synthmod.KEPT))
+
+
+def _synth_info(data):
+    return {k: data[k] for k in ("k", "generated", "rejected", "filtered", "kept")}
+
+
+def _synth_train(cfg, prep, out, ledger, train=None):
+    """(train items + discriminating synthesised tasks, synth info|None). Generation
+    (reflection model, ledger kind "synth"), the filter, then the seed k times on
+    the tasks that passed it; the result is kept in synth-tasks.json for resume.
+    Synthesised tasks only ever join the train set."""
+    from gepa_omnis import llm
+    from gepa_omnis.adapter import CeilingReached
+    train = list(prep["split"]["train"] if train is None else train)
+    sc = cfg.get("synth")
+    if not sc:
+        return train, None
+    saved = synthmod.load(out, synthmod.KEPT)
+    if saved is not None:
+        return train + _synth_items(out), _synth_info(saved)
+    ceiling = search_ceiling(cfg)
+    stop = (f"search ceiling ${ceiling} reached during task synthesis; raise ceiling_usd and resume")
+    if ledger.spent() >= ceiling:
+        raise SystemExit(f"search ceiling ${ceiling} already reached: not starting task synthesis")
+    n, k = int(sc.get("n", 9)), int(sc.get("k", 5))
+    pool = synthmod.load(out, synthmod.POOL)
+    if pool is None:
+        try:
+            failures = _seed_failures(cfg, prep, out, ledger, train)
+        except CeilingReached:
+            raise SystemExit(stop) from None
+        chat = llm.from_omnis(prep["src"], cfg["reflection_ref"], ledger, "synth")
+        guard_items = list(prep["split"]["heldout"]) + list(prep["split"]["val"])
+        kept, rejected, generated, nxt = [], [], 0, 1
+        for agent in sorted(failures):
+            if ledger.spent() >= ceiling:
+                raise SystemExit(stop)
+            examples = [i.task for i in prep["split"]["train"] if i.agent == agent][:2]
+            gen = synthmod.parse(chat(synthmod.prompt(failures[agent][:SYNTH_MAX_FAILURES], examples, n)),
+                                 start=nxt)
+            nxt += len(gen)
+            generated += len(gen)
+            for t in gen:
+                t.update(gepa_agent=agent, squad=suites.squad(agent), cwd="sandbox")
+            ok, rej = synthmod.filter(gen, guard_items, prep["deny"], suites.fake_agents([agent]))
+            kept += ok
+            rejected += [{"id": t["id"], "agent": agent, "reason": why} for t, why in rej]
+        for r in rejected:
+            logging.info("synth: rejected %s (%s): %s", r["id"], r["agent"], r["reason"])
+        pool = {"generated": generated, "rejected": rejected, "tasks": kept}
+        synthmod.save(out, synthmod.POOL, pool)
+    pool_path = out / synthmod.POOL
+    pool_items = suites.load_file(None, str(pool_path))
+    names = set()
+    if pool_items:
+        if ledger.spent() >= ceiling:
+            raise SystemExit(stop)
+        adapter_for = _seed_adapter(cfg, prep, out, ledger, k, "synth-records.jsonl")
+        try:
+            by_task = _headroom_split(pool_items, adapter_for, prep["seeds"], k, prep["agents"])
+        except CeilingReached:
+            raise SystemExit(stop) from None
+        names = set(headroom.summarize(by_task)["flips"])
+    kept = [i.task for i in pool_items if f"{i.task_file}:{i.task_id}" in names]
+    data = {"k": k, "generated": pool["generated"],
+            "rejected": synthmod.reason_counts([r["reason"] for r in pool["rejected"]]),
+            "filtered": len(pool_items), "kept": len(kept), "tasks": kept}
+    synthmod.save(out, synthmod.KEPT, data)
+    print(f"synth: {data['generated']} generated, {sum(data['rejected'].values())} rejected "
+          f"{data['rejected']}, {data['filtered']} seeded {k}x, {data['kept']} kept", file=sys.stderr)
+    return train + _synth_items(out), _synth_info(data)
+
+
 def cmd_run(cfg):
     import gepa
     from gepa_omnis import llm
@@ -308,7 +428,8 @@ def cmd_run(cfg):
     keep_check = llm.from_omnis(prep["src"], cfg["keep_check_ref"], ledger, "keep_check")
     proposer = GuardedProposer(reflection, keep_check, prep["seeds"], prep["deny"], prep["keep"],
                                prep["reach"], out / "proposals.jsonl")
-    train, flip_info = _flip_train(cfg, prep, out, ledger)
+    train, synth_info = _synth_train(cfg, prep, out, ledger)
+    train, flip_info = _flip_train(cfg, prep, out, ledger, train)
     workers = _workers(cfg, prep, out / "work", cfg["models"][0], cfg["workers"])
     try:
         _start(workers)
@@ -331,7 +452,8 @@ def cmd_run(cfg):
     (out / "best.patch").write_text(patch_text, encoding="utf-8")
     frontier = list(enumerate(result.val_aggregate_scores))
     path = report.write(HERE.parent / "reports", cfg["name"], datetime.date.today().isoformat(),
-                        cfg, prep["seeds"], best, frontier, decision, ledger.by_kind(), patch_text, flips=flip_info)
+                        cfg, prep["seeds"], best, frontier, decision, ledger.by_kind(), patch_text, flips=flip_info,
+                        synth=synth_info)
     print(f"report: {path}\npatch:  {out / 'best.patch'}\nadopt:  {decision['adopt']}")
     return {"adopt": decision["adopt"], "rows": decision["rows"], "spent": ledger.spent(), "out": str(out)}
 
