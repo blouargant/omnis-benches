@@ -70,3 +70,52 @@ def dropped_rules(candidate, rules, ask):
     text = "\n\n".join(candidate.values())
     return [r for r in rules
             if not ask(KEEP_PROMPT.format(rule=r, text=text)).strip().upper().startswith("YES")]
+
+
+_BLOCK = re.compile(r"\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>\s)")
+_SENT_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def norm_space(s):
+    return " ".join(s.split())
+
+
+def unit_spans(text):
+    """The sentence-units of a text, as (start, end) spans in `text`.
+    A unit is a markdown block line (bullet, numbered item, heading, quote) taken
+    whole, or one sentence of a prose line (split after . ! ? followed by
+    whitespace). Blank lines separate and are not units; a sentence never spans
+    lines. Rule mode edits whole units, compared after whitespace normalisation."""
+    spans, pos = [], 0
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        lead = len(body) - len(body.lstrip())
+        stripped = body.strip()
+        if stripped:
+            base = pos + lead
+            if _BLOCK.match(body):
+                spans.append((base, base + len(stripped)))
+            else:
+                start = 0
+                for m in _SENT_END.finditer(stripped):
+                    spans.append((base + start, base + m.start()))
+                    start = m.end()
+                spans.append((base + start, base + len(stripped)))
+        pos += len(line)
+    return spans
+
+
+def units(text):
+    return [norm_space(text[a:b]) for a, b in unit_spans(text)]
+
+
+def one_rule(parent, child):
+    """None when the child differs from the parent by at most one unit added,
+    replaced or removed; else the refusal reason."""
+    from collections import Counter
+    p, c = Counter(units(parent)), Counter(units(child))
+    added, removed = sum((c - p).values()), sum((p - c).values())
+    if (added, removed) in ((1, 0), (0, 1), (1, 1)):
+        return None
+    return (f"it changes {added} sentence(s) added and {removed} removed; "
+            "exactly one rule may be added, narrowed or removed")

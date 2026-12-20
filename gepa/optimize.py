@@ -428,7 +428,8 @@ def cmd_run(cfg):
     reflection = llm.from_omnis(prep["src"], cfg["reflection_ref"], ledger, "reflection")
     keep_check = llm.from_omnis(prep["src"], cfg["keep_check_ref"], ledger, "keep_check")
     proposer = GuardedProposer(reflection, keep_check, prep["seeds"], prep["deny"], prep["keep"],
-                               prep["reach"], out / "proposals.jsonl")
+                               prep["reach"], out / "proposals.jsonl",
+                               mode=cfg.get("mode", "rewrite"))
     train, synth_info = _synth_train(cfg, prep, out, ledger)
     train, flip_info = _flip_train(cfg, prep, out, ledger, train)
     workers = _workers(cfg, prep, out / "work", cfg["models"][0], cfg["workers"])
