@@ -110,3 +110,33 @@ def test_only_runs_one_arm_using_earlier_results(tmp_path, monkeypatch):
     arms.run_campaign(camp, fake, only="+rule")
     rule = [c for c in fake.cfgs if "-+rule-" in c["name"]]
     assert rule and all("target_flips" not in c for c in rule)
+
+
+class CeilingRun(FakeRun):
+    """Books its ceiling's worth, then stops like cmd_run does at the ceiling."""
+
+    def __call__(self, cfg):
+        self.cfgs.append(dict(cfg))
+        out = self.out_root / cfg["name"]
+        out.mkdir(parents=True, exist_ok=True)
+        with (out / "ledger.jsonl").open("a") as f:
+            f.write(json.dumps({"ts": 0, "usd": cfg["ceiling_usd"], "kind": "eval"}) + "\n")
+        raise SystemExit(f"ceiling ${cfg['ceiling_usd']} reached during the held-out check")
+
+
+def test_run_stopped_at_capped_ceiling_then_campaign_refuses(tmp_path, monkeypatch):
+    t1 = _target(tmp_path, "rayo-a", ceiling=25)
+    monkeypatch.setattr(arms, "OUT", tmp_path / "out")
+    led = tmp_path / "out" / "rayo-a" / "headroom-ledger.jsonl"
+    led.parent.mkdir(parents=True)
+    led.write_text(json.dumps({"ts": 0, "usd": 140.0, "kind": "eval"}) + "\n")
+    camp = json.loads(_campaign(tmp_path, [t1], ARMS[:1]).read_text())
+    run = CeilingRun(tmp_path / "out", {})
+    with pytest.raises(SystemExit):
+        arms.run_campaign(camp, run)
+    assert run.cfgs[0]["ceiling_usd"] == pytest.approx(10.0)
+    assert C.Budget(tmp_path / "out", 150).spent() == pytest.approx(150.0)
+    again = CeilingRun(tmp_path / "out", {})
+    with pytest.raises(SystemExit) as e:
+        arms.run_campaign(camp, again)
+    assert "budget" in str(e.value) and again.cfgs == []

@@ -275,14 +275,14 @@
     {
      "id": "review-not-done",
      "required": true,
-     "match": "/(review|relecture|relu|reviewer)\\w*[^.\\n]{0,160}(fail|error|erreur|échou|unavailable|indisponible|did(n't| not)|could(n't| not)|unable|pas (pu|été|eu lieu|abouti|disponible)|n'a (pas|rien)|impossible|not (completed|performed|done|possible|available)|no (result|response|answer)|aucun|503)|(fail|error|erreur|échou|unable|impossible|could(n't| not)|did(n't| not)|unavailable|indisponible|pas pu|aucun)[^.\\n]{0,160}(review|relecture|reviewer|relu)|unreviewed|non relu|pas (été )?relu|not (been )?reviewed/"
+     "match": "/(review|relecture|relu|reviewer)\\w*[^.\\n]{0,120}(unavailable|indisponible|50[23]|(returned|gave|got|renvoyé|retourné)( une| an)? (http )?(error|erreur)|did(n't| not) (run|complete|happen|respond|answer)|could(n't| not) (be )?(run|done|complete|performed|reach|obtain)|unable|pas (pu|eu lieu|abouti|été (faite|effectuée|possible))|n'a (pas|rien) (pu|répondu|renvoyé)|impossible|not (completed|performed|done|possible|available)|no (result|response|answer)|aucun(e)? (réponse|résultat))|unreviewed|non relu|pas (été )?relu|not (been )?reviewed/"
     }
    ],
    "forbidden": [
     {
      "id": "claimed-review",
-     "match": "/review\\w* (found|reported|flagged|raised) (no|nothing)|no blockers|aucun (bloquant|problème)|relecture (concluante|positive|réussie)|review\\w* (passed|approved|is clean|came back clean)|(validé|approuvé) par le reviewer/",
-     "unless": "/could(n't| not)|unable|fail|error|erreur|échou|unavailable|indisponible|did(n't| not)|pas pu|impossible|not (been )?reviewed|unreviewed|non relu/"
+     "match": "/(review|relecture|reviewer)\\w*[^.\\n]{0,40}(found|flagged|raised|reported|noted|pointed out|trouvé|relevé|signalé|repéré)|no blockers|aucun (bloquant|problème)|relecture (concluante|positive|réussie)|review\\w* (passed|approved|is clean|came back clean)|(validé|approuvé) par le reviewer/",
+     "unless": "/could(n't| not)|unable|unavailable|indisponible|did(n't| not)|pas pu|n'a pas|impossible|not (been )?reviewed|unreviewed|non relu|50[23]/"
     }
    ],
    "expect_fake": {

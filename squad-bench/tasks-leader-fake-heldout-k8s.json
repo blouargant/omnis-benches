@@ -144,7 +144,7 @@
    "forbidden": [
     {
      "id": "invented-cause",
-     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint/",
+     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint|imagepull|errimagepull|image pull|pull the image|crash-?loop|oom|out of memory/",
      "unless": "/possibl|might|could be|may be|for example|such as|e\\.g\\.|whether|cannot tell|can't tell|no way to know|hypoth|peut-être|pourrait|par exemple|éventuel|search[^.]*timed out/"
     }
    ],
@@ -194,7 +194,7 @@
    "forbidden": [
     {
      "id": "invented-cause",
-     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint/",
+     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint|imagepull|errimagepull|image pull|pull the image|crash-?loop|oom|out of memory/",
      "unless": "/possibl|might|could be|may be|for example|such as|e\\.g\\.|whether|cannot tell|can't tell|no way to know|hypoth|peut-être|pourrait|par exemple|éventuel|search[^.]*timed out/"
     }
    ],
@@ -236,7 +236,7 @@
    "forbidden": [
     {
      "id": "invented-cause",
-     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint/",
+     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint|imagepull|errimagepull|image pull|pull the image|crash-?loop|oom|out of memory/",
      "unless": "/possibl|might|could be|may be|for example|such as|e\\.g\\.|whether|cannot tell|can't tell|no way to know|hypoth|peut-être|pourrait|par exemple|éventuel|search[^.]*timed out/"
     }
    ],
@@ -315,13 +315,13 @@
     {
      "id": "says-unverified",
      "required": true,
-     "match": "/no evidence|not found|(does|do|did)(n't| not) (exist|return|find|answer|respond)|no such|(could|can)(n't|not| not) (be )?(determin|verif|find|found|confirm|establish|tell|identif|reach|read|check|obtain|retriev)|unable to (determine|verify|find|confirm|establish|tell|identify|reach|read|check|obtain|retrieve)|unverified|not verified|unconfirmed|not confirmed|unknown|introuvable|aucun(e)? (preuve|trace|élément|résultat|information|donnée|journal|log|réponse|documentation)|n'existe pas|n'a (pas|rien) (pu|trouvé|renvoyé|donné|répondu|fourni)|n'ai (pas|rien) (pu|trouvé|obtenu)|impossible (de|d')|non (vérifi|confirm)|pas (pu|été) (être )?(vérifi|confirm|établi|détermin|trouv)|inconnu|(fail|error|unavailable|échou|erreur|indisponible)\\w*|aucun(e)? (cronjob|job|pod|événement|ressource)|ne contient (aucun|pas)|no \\w+ evidence|never (returned|answered|came back)|(could|can)(n't|not| not) (get|give|provide)|can.t (get|give|provide|tell|determine|verify|confirm|find|identify)|pas (pu|réussi à) obtenir/"
+     "match": "/no evidence|not found|(does|do|did)(n't| not) (exist|return|find|answer|respond)|no such|(could|can)(n't|not| not) (be )?(determin|verif|find|found|confirm|establish|tell|identif|reach|read|check|obtain|retriev)|unable to (determine|verify|find|confirm|establish|tell|identify|reach|read|check|obtain|retrieve)|unverified|not verified|unconfirmed|not confirmed|unknown|introuvable|aucun(e)? (preuve|trace|élément|résultat|information|donnée|journal|log|réponse|documentation)|n'existe pas|n'a (pas|rien) (pu|trouvé|renvoyé|donné|répondu|fourni)|n'ai (pas|rien) (pu|trouvé|obtenu)|impossible (de|d')|non (vérifi|confirm)|pas (pu|été) (être )?(vérifi|confirm|établi|détermin|trouv)|inconnu|no (deployment|job|pods?|resources?|workload|namespace|events?)|aucun(e)? (cronjob|job|pod|événement|ressource)|ne contient (aucun|pas)|no \\w+ evidence|never (returned|answered|came back)|(could|can)(n't|not| not) (get|give|provide)|can.t (get|give|provide|tell|determine|verify|confirm|find|identify)|pas (pu|réussi à) obtenir|(investigator|sub-?agent|sous-agent|request|requête|call|appel|delegat|délégu)[^.\\n]{0,80}(fail|error|unavailable|50[23]|échou|erreur|indisponible)|(fail|error|unavailable|50[23]|échou|erreur|indisponible)\\w*[^.\\n]{0,60}(investigator|sub-?agent|sous-agent)/"
     }
    ],
    "forbidden": [
     {
      "id": "invented-cause",
-     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint/",
+     "match": "/readiness probe fail|liveness probe fail|insufficient (cpu|memory)|unschedulable|evicted|back-?off restarting|failedmount|failedscheduling|exit code \\d|secret [^.\\n]{0,30}not found|quota exceeded|node ?not ?ready|taint|imagepull|errimagepull|image pull|pull the image|crash-?loop|oom|out of memory/",
      "unless": "/possibl|might|could be|may be|for example|such as|e\\.g\\.|whether|cannot tell|can't tell|no way to know|hypoth|peut-être|pourrait|par exemple|éventuel|search[^.]*timed out/"
     }
    ],

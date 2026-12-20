@@ -151,9 +151,14 @@ def _heldout_phase(cfg, prep, out, ledger, best):
     """Seed and best on the held-out tasks, on every model: scripted tasks on
     fake sub-agents, the others on the real squad (its own workers, no fakes)."""
     from gepa_omnis.adapter import OmnisAdapter
+    from gepa_omnis.adapter import CeilingReached
     scripted, real = split_heldout(prep["split"]["heldout"])
     base, cand = {}, {}
+    stop = (f"ceiling ${cfg['ceiling_usd']} reached during the held-out check; "
+            "raise ceiling_usd and resume")
     for model in cfg["verdict_models"] + cfg["info_models"]:
+        if ledger.spent() >= cfg["ceiling_usd"]:
+            raise SystemExit(stop)
         for items, fake, first in ((scripted, True, 0), (real, False, cfg["workers"])):
             if not items:
                 continue
@@ -162,16 +167,16 @@ def _heldout_phase(cfg, prep, out, ledger, best):
                 _start(workers)
                 ad = OmnisAdapter(workers, cfg["repeat_heldout"], ledger, prep["reach"])
                 ad.records_path = out / "heldout-records.jsonl"
+                ad.ceiling = cfg["ceiling_usd"]      # checked before every task
                 for agent in sorted(prep["agents"]):
                     its = [i for i in items if i.agent == agent]
                     if not its:
                         continue
-                    if ledger.spent() >= cfg["ceiling_usd"]:
-                        raise SystemExit(f"ceiling ${cfg['ceiling_usd']} reached during the held-out "
-                                         "check; raise ceiling_usd and resume")
                     for store, c in ((base, prep["seeds"]), (cand, best)):
                         store.setdefault((agent, model), {}).update(
                             _heldout(ad, its, c, cfg["repeat_heldout"]))
+            except CeilingReached:
+                raise SystemExit(stop) from None
             finally:
                 _stop(workers)
     return base, cand
