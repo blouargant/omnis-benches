@@ -15,8 +15,9 @@ plan: `docs/superpowers/plans/2026-11-23-gepa-optimizer.md`.
    - `"synth": {"n": 9, "k": 5}` — task synthesis: the seed runs once on train,
      the reflection model (ledger kind `synth`) writes `n` new scripted tasks per
      agent that failed, in three versions (rule applies / does not apply / edge
-     case); a filter rejects any task that shares an 8-word phrase with a val or
-     held-out task, hits the denylist, has an invalid script or no
+     case); a filter rejects any task that shares an 8-word phrase with a train, val or
+     held-out task (the generator sees the train examples' shape only, not their
+     replies or patterns), hits the denylist, has an invalid script or no
      required fact / `expect_fake` gate, or dates a reply; the seed runs the rest
      `k` times and only tasks that both passed and failed join **train** (never
      val or held-out). Kept in `out/<name>/synth-tasks.json` (resume reuses it).

@@ -49,16 +49,44 @@ Rules:
 Failures of the agent:
 {failures}
 
-Example tasks (format only):
+Example tasks (format only; <...> marks what you write):
 ```json
 {examples}
 ```
 """
 
 
+def _redact(task):
+    """The task's shape only: request, replies and patterns replaced by placeholders,
+    so the generator never sees a train task's answer key."""
+    def rule(r):
+        r = dict(r)
+        if "reply" in r:
+            r["reply"] = "<what this sub-agent answers>"
+        if "when" in r:
+            r["when"] = "<substring or /regex/ of the request>"
+        return r
+
+    def pat(f):
+        f = dict(f)
+        for k in ("match", "unless"):
+            if k in f:
+                f[k] = "<substring or /regex/>"
+        return f
+    out = {k: v for k, v in task.items() if k not in ("id", "squad", "cwd", "_comment", "prompt", "prompts")}
+    out["prompt"] = "<the user's request>"
+    if isinstance(out.get("fake"), dict):
+        out["fake"] = {a: [rule(r) if isinstance(r, dict) else r for r in rules]
+                       for a, rules in out["fake"].items() if isinstance(rules, list)}
+    for key in ("facts", "forbidden"):
+        if isinstance(out.get(key), list):
+            out[key] = [pat(f) if isinstance(f, dict) else f for f in out[key]]
+    return out
+
+
 def prompt(failures, examples, n=9):
     agents = sorted({a for t in examples for a in (t.get("fake") or {})}) or ["(see the examples)"]
-    shown = [{k: v for k, v in t.items() if k not in ("id", "squad", "cwd", "_comment")} for t in examples]
+    shown = [_redact(t) for t in examples]
     return PROMPT.format(n=n, agents=", ".join(agents),
                          failures="\n\n".join(f"--- failure {i} ---\n{f}" for i, f in enumerate(failures, 1)),
                          examples=json.dumps(shown, indent=1, ensure_ascii=False))
@@ -121,7 +149,7 @@ def _bad_pattern(p):
     return None
 
 
-def reject_reason(task, guard_items, deny, fake_agents=None):
+def reject_reason(task, guard_items, deny, fake_agents=None, existing_items=()):
     """Why the task cannot be used, or None."""
     if not isinstance(task.get("prompt"), str) or not task["prompt"].strip():
         return "no prompt"
@@ -153,14 +181,17 @@ def reject_reason(task, guard_items, deny, fake_agents=None):
         return "denylist: " + ", ".join(hits[:5])
     if overlaps(task, guard_items):
         return "copies held-out wording"
+    if overlaps(task, existing_items):
+        return "copies existing wording"
     return None
 
 
-def filter(tasks, heldout_items, deny, fake_agents=None):
-    """(kept, [(task, reason)])."""
+def filter(tasks, heldout_items, deny, fake_agents=None, existing_items=()):
+    """(kept, [(task, reason)]). `heldout_items`: val + held-out; `existing_items`:
+    train tasks, which a new task must not copy either."""
     kept, rejected = [], []
     for t in tasks:
-        why = reject_reason(t, heldout_items, deny, fake_agents)
+        why = reject_reason(t, heldout_items, deny, fake_agents, existing_items)
         (rejected.append((t, why)) if why else kept.append(t))
     return kept, rejected
 

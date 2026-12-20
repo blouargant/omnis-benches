@@ -82,7 +82,26 @@ def test_prompt_states_the_rules():
     p = synth.prompt(["Run 1: FAILED — the answer lacks cause."], [HELD])
     for word in ("applies", "does not apply", "edge", "fake", "required", "expect_fake", "date"):
         assert word in p.lower()
-    assert "FAILED — the answer lacks cause" in p and "stg-x" in p      # the example, as format
+    assert "FAILED — the answer lacks cause" in p and "k8s_investigator" in p
+
+
+def test_prompt_hides_the_examples_answer_keys():
+    ex = _task(prompt="On `stg-x` the nightly export stalls.", forbidden=[{"id": "f", "match": "/disk full/",
+                                                                         "unless": "not disk"}],
+               fake={"k8s_investigator": [{"when": "/export/", "reply": "The export pod waits on lock-77."}]})
+    p = synth.prompt(["Run 1: FAILED"], [ex])
+    for secret in ("lock-77", "/port/", "/disk full/", "not disk", "/export/", "stg-x", "nightly export"):
+        assert secret not in p, secret
+    assert "min_calls" in p and "k8s_investigator" in p     # the shape stays
+
+
+def test_filter_rejects_copy_of_a_train_task():
+    tr = _item({"id": "t1", "prompt": "Tell me why the payment gateway pods restart every few minutes today.",
+                "fake": {}}, "train.json")
+    copy = _task(prompt="Explain why the payment gateway pods restart every few minutes today, please.")
+    kept, rejected = synth.filter([copy], [], set(), existing_items=[tr])
+    assert not kept and rejected[0][1] == "copies existing wording"
+    assert synth.filter([_task()], [], set(), existing_items=[tr])[0]
 
 
 def test_suites_load_file_absolute(tmp_path):
@@ -114,7 +133,8 @@ class _Ledger:
 def test_synth_never_in_val_or_heldout(tmp_path, monkeypatch):
     import optimize
     from gepa_omnis import llm
-    train = [_item(dict(_task(id="tr1")), "train.json")]
+    train = [_item(_task(id="tr1", prompt="Is the queue consumer healthy? Check it.",
+                         fake={"k8s_investigator": [{"reply": "Consumer lag is zero."}]}), "train.json")]
     val = [_item({"id": "v1", "prompt": "Check whether the backup ran.", "fake": {}}, "val.json")]
     held = [_item(HELD)]
     prep = _stub_prep(train, val, held)

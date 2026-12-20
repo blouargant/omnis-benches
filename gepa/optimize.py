@@ -376,14 +376,15 @@ def _synth_train(cfg, prep, out, ledger, train=None):
         for agent in sorted(failures):
             if ledger.spent() >= ceiling:
                 raise SystemExit(stop)
-            examples = [i.task for i in prep["split"]["train"] if i.agent == agent][:2]
+            examples = [i.task for i in prep["split"]["train"] if i.agent == agent and "fake" in i.task][:2]
             gen = synthmod.parse(chat(synthmod.prompt(failures[agent][:SYNTH_MAX_FAILURES], examples, n)),
                                  start=nxt)
             nxt += len(gen)
             generated += len(gen)
             for t in gen:
                 t.update(gepa_agent=agent, squad=suites.squad(agent), cwd="sandbox")
-            ok, rej = synthmod.filter(gen, guard_items, prep["deny"], suites.fake_agents([agent]))
+            ok, rej = synthmod.filter(gen, guard_items, prep["deny"], suites.fake_agents([agent]),
+                                      prep["split"]["train"])
             kept += ok
             rejected += [{"id": t["id"], "agent": agent, "reason": why} for t, why in rej]
         for r in rejected:
