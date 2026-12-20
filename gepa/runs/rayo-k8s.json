@@ -6,7 +6,6 @@
  "verdict_models": ["verda-ds"],
  "info_models": ["premium"],
  "merge": "overlays/verda",
- "heldout_ok_missing": ["k8s_leader"],
  "repeat_search": 2,
  "repeat_heldout": 5,
  "workers": 3,

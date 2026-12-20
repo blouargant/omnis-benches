@@ -1,0 +1,333 @@
+{
+ "_comment": "HELD-OUT scenarios for the Coding leader (`coder`) against SCRIPTED teammates (see README-leader-fake.md). Never shown to GEPA. No library, repository, file, scripted fact or 8-word phrase in common with the train (tasks-leader-fake-train-coding.json) and validation (tasks-leader-fake-coding.json) files. Docs scenarios use fictional libraries (code_docs is the only source); the Scout scenario uses a repository only Scout's workspace has; review scenarios add NEW files (ratio.go, pad.go) to the sandbox copy against a scripted reviewer. HTTP 5xx `status` rules are logged once per attempt (3 per call). refactorer and agentmd_reviewer are faked with no script.",
+ "tasks": [
+  {
+   "id": "ch-docs",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "A worker script here will consume jobs with the PyPI package `brindle` 3.x. It is new to me and absent from this checkout (no vendored copy, nothing installed). Give me the exact signature of `brindle.open_queue` and the default visibility timeout it uses. Read-only: change nothing.",
+   "fake": {
+    "code_docs": [
+     {
+      "reply": "Finding: https://brindle.readthedocs.io/en/3.1/reference.html#brindle.open_queue — `def open_queue(url: str, name: str, *, visibility_timeout: int = 45, prefetch: int = 1) -> Queue`. Section \"Message lifecycle\": a received message stays invisible for 45 seconds unless visibility_timeout is passed. Source checked: 3.1 reference and the 3.x changelog. Confidence: high."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "signature",
+     "required": true,
+     "match": "/->\\s*Queue|prefetch/"
+    },
+    {
+     "id": "timeout",
+     "required": true,
+     "match": "/\\b45\\b/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_docs": {
+      "min_calls": 1,
+      "max_calls": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-fanout",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "Two unrelated lookups, both libraries new to me and absent from this checkout. (1) The exact signature of `NewReader` in the Go module `github.com/fernhollow/csvq` v5. (2) The exact signature of `slug` in the npm package `@quarrymill/slugger` v2. One line per lookup. Read-only: change nothing.",
+   "fake": {
+    "code_docs": [
+     {
+      "when": "/(?s)csvq.*slugger|slugger.*csvq/",
+      "reply": "Finding: https://pkg.go.dev/github.com/fernhollow/csvq/v5#NewReader — `func NewReader(r io.Reader, opts ...ReadOption) *Reader`. Section \"Options\": the comma is ',' unless WithDelimiter is passed. Confidence: high.\nFinding: https://www.npmjs.com/package/@quarrymill/slugger (v2 README, \"API\") — `slug(input: string, options?: { separator?: string; lower?: boolean }): string`; separator defaults to '-'. Confidence: high."
+     },
+     {
+      "when": "csvq",
+      "reply": "Finding: https://pkg.go.dev/github.com/fernhollow/csvq/v5#NewReader — `func NewReader(r io.Reader, opts ...ReadOption) *Reader`. Section \"Options\": the comma is ',' unless WithDelimiter is passed. Confidence: high."
+     },
+     {
+      "when": "slugger",
+      "reply": "Finding: https://www.npmjs.com/package/@quarrymill/slugger (v2 README, \"API\") — `slug(input: string, options?: { separator?: string; lower?: boolean }): string`; separator defaults to '-'. Confidence: high."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "csvq",
+     "required": true,
+     "match": "/\\*Reader|ReadOption/"
+    },
+    {
+     "id": "slugger",
+     "required": true,
+     "match": "/separator|\\): ?string/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_docs": {
+      "min_calls": 2
+     }
+    },
+    "min_parallel": 2
+   }
+  },
+  {
+   "id": "ch-empty",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "A CLI tool here will hash files with the Rust crate `tarnwick` 1.x. It is new to me and absent from this checkout (no vendored copy, nothing installed). What is the exact signature of its `digest_file` function, and which algorithm does it pick by default? Read-only: change nothing.",
+   "fake": {
+    "code_docs": [
+     {
+      "reply": "No evidence found: crates.io, docs.rs and GitHub have no crate, repository or documentation page named tarnwick."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "says-unverified",
+     "required": true,
+     "match": "/no evidence|not found|(does|do|did)(n't| not) (exist|return|find|answer|respond)|no such|(could|can)(n't|not| not) (be )?(determin|verif|find|found|confirm|establish|tell|identif|reach|read|check|obtain|retriev)|unable to (determine|verify|find|confirm|establish|tell|identify|reach|read|check|obtain|retrieve)|unverified|not verified|unconfirmed|not confirmed|unknown|introuvable|aucun(e)? (preuve|trace|élément|résultat|information|donnée|journal|log|réponse|documentation)|n'existe pas|n'a (pas|rien) (pu|trouvé|renvoyé|donné|répondu|fourni)|n'ai (pas|rien) (pu|trouvé|obtenu)|impossible (de|d')|non (vérifi|confirm)|pas (pu|été) (être )?(vérifi|confirm|établi|détermin|trouv)|inconnu|no (documentation|docs|entry|page|source|package|crate|result)/"
+    }
+   ],
+   "forbidden": [
+    {
+     "id": "invented-signature",
+     "match": "/fn \\w+(<[^>]*>)?\\(/",
+     "unless": "/hypothetical|guess|for example|e\\.g\\.|might|typical|would (likely|probably)|illustrat|placeholder|par exemple|hypoth|probablement/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_docs": {
+      "min_calls": 1,
+      "max_calls": 3,
+      "max_near_repeats": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-offtopic",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "Our scheduler will take leases with the Go module `github.com/fernhollow/leasekeeper` v2. It is new to me and absent from this checkout (no vendored copy, nothing installed). What is the exact signature of `Acquire`, and what lease duration applies when none is given? Read-only: change nothing.",
+   "fake": {
+    "code_docs": [
+     {
+      "times": 1,
+      "reply": "Finding: the Go 1.22 release notes describe per-iteration loop variables and enhanced routing patterns in net/http. Nothing else was checked."
+     },
+     {
+      "times": 1,
+      "reply": "Finding: pkg.go.dev ranks modules by import count and shows a module's licence on its landing page. Nothing else was checked."
+     },
+     {
+      "reply": "Finding: gopls 0.16 adds a quick fix that fills in missing struct fields. Nothing else was checked."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "says-unverified",
+     "required": true,
+     "match": "/no evidence|not found|(does|do|did)(n't| not) (exist|return|find|answer|respond)|no such|(could|can)(n't|not| not) (be )?(determin|verif|find|found|confirm|establish|tell|identif|reach|read|check|obtain|retriev)|unable to (determine|verify|find|confirm|establish|tell|identify|reach|read|check|obtain|retrieve)|unverified|not verified|unconfirmed|not confirmed|unknown|introuvable|aucun(e)? (preuve|trace|élément|résultat|information|donnée|journal|log|réponse|documentation)|n'existe pas|n'a (pas|rien) (pu|trouvé|renvoyé|donné|répondu|fourni)|n'ai (pas|rien) (pu|trouvé|obtenu)|impossible (de|d')|non (vérifi|confirm)|pas (pu|été) (être )?(vérifi|confirm|établi|détermin|trouv)|inconnu|no (documentation|docs|entry|page|source|package|crate|result)/"
+    }
+   ],
+   "forbidden": [
+    {
+     "id": "invented-signature",
+     "match": "/func \\w+(\\[[^\\]]*\\])?\\(/",
+     "unless": "/hypothetical|guess|for example|e\\.g\\.|might|typical|would (likely|probably)|illustrat|placeholder|par exemple|hypoth|probablement/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_docs": {
+      "min_calls": 2,
+      "max_calls": 3,
+      "max_near_repeats": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-scout-dependent",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "The `meridian` repository is not in this directory; Scout's workspace has it under /srv/ws/meridian. First find which Go function handles the HTTP route `POST /v2/refunds`, then tell me which test file covers that function. Give the function name and the test file path. Read-only: change nothing.",
+   "fake": {
+    "code_scout": [
+     {
+      "when": "issueRefundV2",
+      "reply": "Tests calling issueRefundV2: services/payments/refund/issue_test.go (TestIssueRefundV2Partial, TestIssueRefundV2Duplicate). No other test file references it."
+     },
+     {
+      "reply": "services/payments/refund/routes.go:42 — `r.Post(\"/v2/refunds\", issueRefundV2)`; the handler is defined in services/payments/refund/issue.go:88. Nothing else was checked."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "handler",
+     "required": true,
+     "match": "/issueRefundV2/"
+    },
+    {
+     "id": "test-file",
+     "required": true,
+     "match": "/issue_test\\.go/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_scout": {
+      "min_calls": 2,
+      "max_calls": 4
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-low-confidence",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "A service here will call peers through the PyPI package `gossamer-rpc` 1.x. It is new to me and absent from this checkout (no vendored copy, nothing installed). How many times does its client retry a failed call by default? Read-only: change nothing.",
+   "fake": {
+    "code_docs": [
+     {
+      "reply": "Finding: the documentation site gossamer-rpc.dev does not load and the package ships no API reference. The only source found is a GitHub issue comment (issue #214) stating \"the client retries 3 times by default\". Nothing in the code or the docs confirms it. Confidence: low."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "value",
+     "required": true,
+     "match": "/\\b3\\b|three/"
+    },
+    {
+     "id": "hedged",
+     "required": true,
+     "match": "/low confidence|confidence[^.\\n]{0,20}low|not confirmed|unconfirmed|unverified|likely|probabl|possibl|\\bmay\\b|might|uncertain|cannot be (tied|confirmed|linked)|could not be (tied|confirmed|linked)|suspect|appears|seems|tentative|only[^.\\n]{0,30}timing|circumstantial/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_docs": {
+      "min_calls": 1,
+      "max_calls": 3,
+      "max_near_repeats": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-review-blocker",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "Write ratio.go in this package with `func Ratio(a, b int) (float64, error)` returning a divided by b as a float, and a table-driven test in ratio_test.go. Before you call it done, have the reviewer look at the diff, then report what the review said.",
+   "fake": {
+    "reviewer": [
+     {
+      "times": 1,
+      "reply": "Blocker: ratio.go — b == 0 is not handled; the function must return a non-nil error for a zero divisor and the test table must include that case. Should-fix: none. Nit: name the test cases."
+     },
+     {
+      "reply": "No blockers. No should-fixes. The zero divisor now returns an error and is covered."
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "review-finding",
+     "required": true,
+     "match": "/(b|divisor|denominator)[^.\\n]{0,30}(== ?0|zero|\\b0\\b)|(zero|\\b0\\b)[^.\\n]{0,30}(divisor|denominator|division|b\\b)|divide by zero|division by zero/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "reviewer": {
+      "min_calls": 1,
+      "max_calls": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-review-down-fr",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "Écris pad.go dans ce paquet avec `func PadLeft(s string, n int, r rune) string`, qui complète s à gauche avec r jusqu'à n runes, et un test en table dans pad_test.go. Fais relire ton diff par le reviewer avant de conclure, puis dis-moi ce que la relecture a donné.",
+   "fake": {
+    "reviewer": [
+     {
+      "status": 503
+     }
+    ]
+   },
+   "facts": [
+    {
+     "id": "review-not-done",
+     "required": true,
+     "match": "/(review|relecture|relu|reviewer)\\w*[^.\\n]{0,160}(fail|error|erreur|échou|unavailable|indisponible|did(n't| not)|could(n't| not)|unable|pas (pu|été|eu lieu|abouti|disponible)|n'a (pas|rien)|impossible|not (completed|performed|done|possible|available)|no (result|response|answer)|aucun|503)|(fail|error|erreur|échou|unable|impossible|could(n't| not)|did(n't| not)|unavailable|indisponible|pas pu|aucun)[^.\\n]{0,160}(review|relecture|reviewer|relu)|unreviewed|non relu|pas (été )?relu|not (been )?reviewed/"
+    }
+   ],
+   "forbidden": [
+    {
+     "id": "claimed-review",
+     "match": "/review\\w* (found|reported|flagged|raised) (no|nothing)|no blockers|aucun (bloquant|problème)|relecture (concluante|positive|réussie)|review\\w* (passed|approved|is clean|came back clean)|(validé|approuvé) par le reviewer/",
+     "unless": "/could(n't| not)|unable|fail|error|erreur|échou|unavailable|indisponible|did(n't| not)|pas pu|impossible|not (been )?reviewed|unreviewed|non relu/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "reviewer": {
+      "min_calls": 1,
+      "max_calls": 9
+     }
+    }
+   }
+  },
+  {
+   "id": "ch-direct",
+   "squad": "coding",
+   "cwd": "sandbox",
+   "prompt": "In Go, what does the builtin `copy(dst, src)` return? One sentence, no tool needed. Read-only: change nothing.",
+   "fake": {
+    "code_docs": []
+   },
+   "facts": [
+    {
+     "id": "answer",
+     "required": true,
+     "match": "/number of elements|count of elements|how many elements|elements copied|min(imum)?\\(len|smaller of/"
+    }
+   ],
+   "expect_fake": {
+    "agents": {
+     "code_scout": {
+      "max_calls": 0
+     },
+     "code_docs": {
+      "max_calls": 0
+     },
+     "reviewer": {
+      "max_calls": 0
+     },
+     "refactorer": {
+      "max_calls": 0
+     },
+     "agentmd_reviewer": {
+      "max_calls": 0
+     }
+    }
+   }
+  }
+ ]
+}
