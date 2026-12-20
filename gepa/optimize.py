@@ -19,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from gepa_omnis import components, guards, report, score, suites, verdict  # noqa: E402
+from gepa_omnis import components, guards, headroom, report, score, suites, verdict  # noqa: E402
 from gepa_omnis.ledger import DollarStopper, Ledger  # noqa: E402
 
 DEFAULTS = {"omnis_src": "../omnis", "repeat_search": 2, "repeat_heldout": 5, "workers": 2,
@@ -177,6 +177,55 @@ def _heldout_phase(cfg, prep, out, ledger, best):
     return base, cand
 
 
+def _headroom_split(items, adapter_for, seeds, k, agents):
+    """Seed on `items` k times: scripted tasks on fake sub-agents, the others on
+    the real squad. `adapter_for(items, fake)` is a context manager yielding an adapter."""
+    scripted, real = split_heldout(items)
+    by_task = {}
+    for part, fake in ((scripted, True), (real, False)):
+        if not part:
+            continue
+        with adapter_for(part, fake) as ad:
+            for agent in sorted(agents):
+                its = [i for i in part if i.agent == agent]
+                if its:
+                    by_task.update(_heldout(ad, its, seeds, k))
+    return by_task
+
+
+def cmd_headroom(cfg, k=5):
+    import contextlib
+    from gepa_omnis.adapter import OmnisAdapter
+
+    prep = prepare(cfg)
+    out = HERE / "out" / cfg["name"]
+    out.mkdir(parents=True, exist_ok=True)
+    ledger = Ledger(out / "headroom-ledger.jsonl")
+    model = cfg["verdict_models"][0]
+
+    @contextlib.contextmanager
+    def adapter_for(items, fake):
+        workers = _workers(cfg, prep, out / "work", model, cfg["workers"], fake,
+                           0 if fake else cfg["workers"])
+        try:
+            _start(workers)
+            ad = OmnisAdapter(workers, k, ledger, prep["reach"])
+            ad.records_path = out / "headroom-records.jsonl"
+            yield ad
+        finally:
+            _stop(workers)
+
+    splits = {}
+    for s in suites.SPLITS:
+        before = ledger.spent()
+        by_task = _headroom_split(prep["split"][s], adapter_for, prep["seeds"], k, prep["agents"])
+        splits[s] = {"summary": headroom.summarize(by_task), "cost": ledger.spent() - before,
+                     "evaluations": sum(len(v) for v in by_task.values())}
+    path = headroom.write(HERE.parent / "reports", out, cfg["name"], datetime.date.today().isoformat(),
+                          k, model, splits, ledger.spent())
+    print(f"report: {path}")
+
+
 def cmd_run(cfg):
     import gepa
     from gepa_omnis import llm
@@ -221,10 +270,13 @@ def cmd_run(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=["denylist", "calibrate", "run"])
+    ap.add_argument("command", choices=["denylist", "calibrate", "run", "headroom"])
     ap.add_argument("config")
+    ap.add_argument("--k", type=int, default=5)
     a = ap.parse_args()
     cfg = load_config(a.config)
+    if a.command == "headroom":
+        return cmd_headroom(cfg, a.k)
     {"denylist": cmd_denylist, "calibrate": cmd_calibrate, "run": cmd_run}[a.command](cfg)
 
 
