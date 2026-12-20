@@ -72,7 +72,8 @@ nothing external to replay there; `replay.py` was not built and no `+replay`
 arm was run.
 
 **1. External calls of real-squad runs.** Tool counts over
-`gepa/out/rayo-system*/*records.jsonl`: leader `Bash` 66, `load_skill` 6,
+`gepa/out/rayo-system/headroom-records.jsonl` (175 records; the glob
+`rayo-system*/*records.jsonl` matches only this file): leader `Bash` 66, `load_skill` 6,
 `todo_*` 8, `calculate` 3, `Write` 3, `Glob`/`Grep`/`Read` 4, `memory_save` 1;
 sub-agent tools are the scripted investigator only. So the external calls are
 **Bash on the host** (reads and writes); there are no web or MCP calls in
@@ -88,6 +89,15 @@ agents have `WebFetch`/`WebSearch`.
   server must trust its CA (`SSL_CERT_FILE`). The result stays dependent on
   omnis's own page cache and per-session web cache, which sit above the HTTP
   layer. Feasible, about 200 lines of stdlib Python, keyed on method+URL+body.
+- SerpAPI is the exception: it goes through `serpapi.NewClient`
+  (`core/tools/serpapi.go:71-72`), whose client builds its own
+  `&http.Transport{...}` with no `Proxy` field
+  (`serpapi-golang@v0.0.0-20260126142127-0e41c7993cda/serpapi.go:53-61`),
+  rebuilt per call. `HTTP(S)_PROXY` is not honoured, so a replay proxy
+  captures no SerpAPI traffic. Fix would be an omnis change
+  (`Proxy: http.ProxyFromEnvironment` on that transport) — a finding, not built.
+- `WebFetch` fetches arbitrary hosts, so the MITM CA (`SSL_CERT_FILE`)
+  must cover all of them.
 - MCP: `mcp-deferred/` shows a stdio stand-in is wired through
   `mcp_config.json` (`{"command": bin}`). A proxy server that spawns the real
   server and records or replays `tools/call` keyed on tool+canonical args is
@@ -107,7 +117,10 @@ the Bash side is not replayable, the web side only via a proxy inside the
 container.
 
 **4. Recommendation.** For phase A build an MCP record/replay proxy (about 150
-lines, stdlib, plus a unittest for byte-identical replay). Skip web and Bash.
+lines, stdlib, plus a unittest for byte-identical replay). Skip web and Bash. If web replay is ever tried, keep SerpAPI out of the
+arms: it only fires when `serper_key` is unset and `serpapi_key` is set
+(precedence Serper > SerpAPI > DDG), so force Serper/DDG or flag and exclude
+runs that used it.
 Replay buys: no variance and no cost from the company server, and
 deterministic results across arms. It hides: behaviour on calls the recording
 never saw. Misses should fail loudly (return an MCP error naming the
