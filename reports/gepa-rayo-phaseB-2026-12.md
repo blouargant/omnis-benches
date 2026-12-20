@@ -64,3 +64,54 @@ lists possible causes; the Coding leader looks the libraries up itself with
 `curl`/`npm` instead of sending two parallel `code_docs` calls. Known gate
 limit, kept as measured: a hedged list of causes introduced by "in practice one
 of" or "likely" counts as an invented cause (same pattern as the train set).
+
+## Tool replay (Task 9) — feasibility
+
+Finding only (ruling R9): phase-B targets use scripted sub-agents, so there is
+nothing external to replay there; `replay.py` was not built and no `+replay`
+arm was run.
+
+**1. External calls of real-squad runs.** Tool counts over
+`gepa/out/rayo-system*/*records.jsonl`: leader `Bash` 66, `load_skill` 6,
+`todo_*` 8, `calculate` 3, `Write` 3, `Glob`/`Grep`/`Read` 4, `memory_save` 1;
+sub-agent tools are the scripted investigator only. So the external calls are
+**Bash on the host** (reads and writes); there are no web or MCP calls in
+these tasks. In a general real squad the leader and investigator also mount the
+`mcp` group (`registry/agents/{leader,investigator}/agent.json`), and web
+agents have `WebFetch`/`WebSearch`.
+
+**2. What squad-bench alone can record or replay.**
+- Web: `WebFetch`, Serper and DDG all use `http.DefaultClient`
+  (`omnis/core/tools/web.go:97`, `serper.go:81,125`, `ddg.go:61`). Its
+  transport honours `HTTP(S)_PROXY`, so a record/replay proxy is possible
+  with no omnis change. They are HTTPS, so the proxy must MITM, and the
+  server must trust its CA (`SSL_CERT_FILE`). The result stays dependent on
+  omnis's own page cache and per-session web cache, which sit above the HTTP
+  layer. Feasible, about 200 lines of stdlib Python, keyed on method+URL+body.
+- MCP: `mcp-deferred/` shows a stdio stand-in is wired through
+  `mcp_config.json` (`{"command": bin}`). A proxy server that spawns the real
+  server and records or replays `tools/call` keyed on tool+canonical args is
+  possible, again with no omnis change.
+- Bash: not replayable. It runs on the host with a real cwd; short of a
+  fixture filesystem or a sandbox, replay would need an omnis `Bash`
+  interception hook, which does not exist.
+
+**3. Phase A (adherence-bench).** Company tools are MCP, so an MCP
+record/replay proxy (stdio wrapper in `mcp_config.json`, or an http one by
+changing `url`) fits between omnis and the company server with no omnis change.
+Caveats: OAuth servers (`auth: "oauth"`) need the proxy to sit behind the
+sign-in, or the recording to use a fixed token; `${input:}` headers must be
+carried through; the pool dedups by config hash, so the wrapper config must
+stay constant across arms. TB4 via Harbor runs Bash/WebFetch in a container:
+the Bash side is not replayable, the web side only via a proxy inside the
+container.
+
+**4. Recommendation.** For phase A build an MCP record/replay proxy (about 150
+lines, stdlib, plus a unittest for byte-identical replay). Skip web and Bash.
+Replay buys: no variance and no cost from the company server, and
+deterministic results across arms. It hides: behaviour on calls the recording
+never saw. Misses should fail loudly (return an MCP error naming the
+unrecorded tool+args, and count it in the record as `replay_misses`) rather
+than fall through to the live server; a run with misses is excluded from the
+arm comparison or flagged. Mutating tools need recorded state transitions
+(a second identical call can differ), so replay fits read-only tools best.
