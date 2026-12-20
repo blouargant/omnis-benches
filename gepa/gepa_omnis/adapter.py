@@ -23,6 +23,7 @@ class OmnisAdapter:
         self.workers, self.repeat, self.ledger, self.reach = workers, repeat, ledger, reach
         self.records_path = None       # every record is appended here when set
         self.ceiling = None            # when set, no task starts once the ledger reaches it
+        self.diagnoser = None          # a diagnose.Diagnoser adds confirmed causes to the feedback
         self._rec_lock = threading.Lock()
 
     def _keep(self, tag, item, recs):
@@ -104,6 +105,7 @@ class OmnisAdapter:
 
     def make_reflective_dataset(self, candidate, eval_batch, components_to_update):
         out = {}
+        budget = self.diagnoser.max_per_step if self.diagnoser else 0
         for name in components_to_update:
             reached = self.reach.get(name, set())
             rows = []
@@ -112,8 +114,13 @@ class OmnisAdapter:
                     continue
                 item, recs = traj["item"], traj["records"]
                 prompts = item.task.get("prompts") or [item.task.get("prompt", "")]
+                fb = score.feedback(item, recs)
+                if self.diagnoser and budget > 0:
+                    causes, used = self.diagnoser.causes(item, recs, fb, budget)
+                    budget -= used
+                    fb += "".join(f"\nConfirmed cause: {c}" for c in causes)
                 rows.append({"Inputs": "\n".join(prompts),
                              "Generated Outputs": "\n---\n".join((r.get("answer") or "")[:1500] for r in recs),
-                             "Feedback": score.feedback(item, recs)})
+                             "Feedback": fb})
             out[name] = rows
         return out

@@ -413,6 +413,20 @@ def _synth_train(cfg, prep, out, ledger, train=None):
     return train + _synth_items(out), _synth_info(data)
 
 
+def _diagnoser(cfg, prep, out, ledger):
+    """A Diagnoser when `diagnose` is configured, else None (no extra LLM call)."""
+    dc = cfg.get("diagnose")
+    if not dc:
+        return None
+    from gepa_omnis import llm
+    from gepa_omnis.diagnose import Diagnoser
+    return Diagnoser(llm.from_omnis(prep["src"], cfg["reflection_ref"], ledger, "diagnose"),
+                     llm.from_spec(dc["reviewer"], ledger, "review"), prep["deny"],
+                     max_per_step=int(dc.get("max_per_step", 6)), offline=bool(dc.get("offline")),
+                     causes_path=out / "causes.jsonl",
+                     stop=lambda: ledger.spent() >= search_ceiling(cfg))
+
+
 def cmd_run(cfg):
     import gepa
     from gepa_omnis import llm
@@ -437,6 +451,8 @@ def cmd_run(cfg):
         _start(workers)
         adapter = OmnisAdapter(workers, cfg["repeat_search"], ledger, prep["reach"])
         adapter.records_path = out / "records.jsonl"
+        diagnoser = _diagnoser(cfg, prep, out, ledger)
+        adapter.diagnoser = diagnoser
         result = gepa.optimize(
             seed_candidate=prep["seeds"], trainset=train, valset=prep["split"]["val"],
             adapter=adapter, reflection_lm=reflection, custom_candidate_proposer=proposer,
@@ -455,7 +471,8 @@ def cmd_run(cfg):
     frontier = list(enumerate(result.val_aggregate_scores))
     path = report.write(HERE.parent / "reports", cfg["name"], datetime.date.today().isoformat(),
                         cfg, prep["seeds"], best, frontier, decision, ledger.by_kind(), patch_text, flips=flip_info,
-                        synth=synth_info)
+                        synth=synth_info,
+                        diagnose=(dict(diagnoser.stats(), offline=diagnoser.offline) if diagnoser else None))
     print(f"report: {path}\npatch:  {out / 'best.patch'}\nadopt:  {decision['adopt']}")
     return {"adopt": decision["adopt"], "rows": decision["rows"], "spent": ledger.spent(), "out": str(out)}
 

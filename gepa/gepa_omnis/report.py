@@ -52,7 +52,7 @@ def _text_diff(a, b):
                                         "seed", "best"))
 
 
-def write(reports_dir, name, date, config, seeds, best, frontier, decision, spend, patch_text, flips=None, synth=None):
+def write(reports_dir, name, date, config, seeds, best, frontier, decision, spend, patch_text, flips=None, synth=None, diagnose=None):
     reports_dir = Path(reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / f"gepa-{name}-{date}.md"
@@ -81,6 +81,13 @@ def write(reports_dir, name, date, config, seeds, best, frontier, decision, spen
               f"{synth['filtered']} seeded {synth['k']}x, {synth['kept']} kept (both passed and failed), "
               "added to train only.", ""]
         L += [f"- rejected, {r}: {c}" for r, c in sorted(rej.items())] or ["(none rejected)"]
+    if diagnose is not None:
+        n = diagnose["diagnosed"]
+        L += ["", "## Failure diagnosis", "",
+              f"{n} failed records diagnosed, {diagnose['confirmed']} causes confirmed by the reviewer, "
+              f"{diagnose['rejected']} rejected; confirm rate "
+              + (f"{diagnose['confirmed'] / n:.0%}" if n else "n/a") + "."
+              + (" Offline: causes written to causes.jsonl, none used." if diagnose.get("offline") else "")]
     L += ["", "## Validation scores of the candidates", "", "| candidate | val score |", "|---|---|"]
     L += [f"| {i} | {s:.3f} |" for i, s in frontier]
     L += ["", "## Best texts against the seed", ""]
