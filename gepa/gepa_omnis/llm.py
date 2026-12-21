@@ -43,3 +43,9 @@ def from_omnis(omnis_src, ref, ledger=None, kind="reflection"):
     prices = (m.get("input_token_price_per_million", 0.0), m.get("output_token_price_per_million", 0.0))
     return Chat(m["model"], os.environ["OPENAI_BASE_URL"], os.environ["OPENAI_API_KEY"],
                 ledger, prices, kind)
+
+
+def from_spec(spec, ledger=None, kind="reflection"):
+    """A Chat on any OpenAI-compatible endpoint: {model, base_url, key_env, prices: [in, out]}."""
+    return Chat(spec["model"], spec["base_url"], os.environ[spec["key_env"]], ledger,
+                tuple(spec.get("prices") or (0.0, 0.0)), kind)

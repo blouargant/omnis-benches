@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -144,3 +145,26 @@ def test_apply_refuses_blank_prompt_text(tmp_path, stub):
     stub.prompts = [{"id": "block.choice", "default": "d", "agents": ["leader"]}]
     with pytest.raises(ReloadError, match="blank"):
         worker(tmp_path, stub).apply({"prompt:block.choice": "  \n"})
+
+
+VERDA = Path(__file__).resolve().parent / "overlays" / "verda"
+
+
+def _models_after_build(tmp_path, stub, fake):
+    w = Worker(1, tmp_path, "develop", "verda-ds", ["leader"], fake, omnis_src=tmp_path,
+               port_base=stub.port, merge=VERDA)
+    w.build_base()
+    return json.loads((w.base / "models.json").read_text())
+
+
+def test_build_base_merges_overlay_without_fakes(tmp_path, stub):
+    m = _models_after_build(tmp_path, stub, [])
+    assert m["models"]["verda-ds"]["model"] == "deepseek-4-1-flash-1017"
+    assert m["override_model_enabled"] is False
+
+
+def test_build_base_merges_overlay_with_fakes(tmp_path, stub):
+    for a in ("leader", "investigator"):
+        (tmp_path / "registry/agents" / a).mkdir(parents=True)
+    m = _models_after_build(tmp_path, stub, ["investigator"])
+    assert "verda-ds" in m["models"] and "fake-investigator" in m["models"]

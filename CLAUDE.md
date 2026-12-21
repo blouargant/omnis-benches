@@ -186,6 +186,12 @@ tools — keep them in sync if you change the protocol handling.
   tests) is stdlib.
 - `gepa/` is the second exception: it depends on `gepa==0.1.4` (`gepa/requirements.txt`,
   installed in a `.venv`). Tests: `.venv/bin/python -m pytest gepa -q`. See `gepa/README.md`.
+- `gepa/arms.py <campaign.json> [--only ARM] [--parallel 2]` runs feature arms
+  (Rayo study, `gepa/runs/campaign-rayo.json`) with a fixed keep/drop rule;
+  `optimize.py headroom` checks a target has room before a campaign. Rayo study
+  result (2026-12): no feature (flips, synth, rule, diagnose) beat vanilla GEPA
+  at 2 runs per target — two runs of one arm differ by up to 28 points, so
+  re-run before believing a difference under ~15.
 - omnis is built from a pinned git ref with `git archive` (the omnis checkout is
   never modified) and configured ONLY through `OMNIS_SYSTEM_CONFIG_DIR` (never
   `OMNIS_CONFIG_PATH`). Tokens/cost come from omnis's own `-d` event log.

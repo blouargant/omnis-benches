@@ -1,0 +1,16 @@
+{
+ "providers": {
+  "verda": {"kind": "openai_compat", "base_url": "https://inference.verda.com/v1", "api_key": "VERDA_KEY"}
+ },
+ "models": {
+  "verda-ds": {
+   "provider_ref": "verda",
+   "model": "deepseek-4-1-flash-1017",
+   "prompt_cache": false,
+   "context_length": 229376,
+   "input_token_price_per_million": 0.075,
+   "output_token_price_per_million": 0.3,
+   "cached_input_token_price_per_million": 0.003
+  }
+ }
+}

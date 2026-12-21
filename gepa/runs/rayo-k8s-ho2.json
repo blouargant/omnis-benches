@@ -1,0 +1,23 @@
+{
+ "name": "rayo-k8s-ho2",
+ "omnis_ref": "develop",
+ "components": [
+  "instruction:k8s_leader"
+ ],
+ "models": [
+  "verda-ds",
+  "premium"
+ ],
+ "verdict_models": [
+  "verda-ds"
+ ],
+ "info_models": [
+  "premium"
+ ],
+ "merge": "overlays/verda",
+ "repeat_search": 2,
+ "repeat_heldout": 5,
+ "workers": 3,
+ "max_metric_calls": 150,
+ "ceiling_usd": 25
+}

@@ -90,3 +90,83 @@ def test_prepare_skips_dropped_prompt_texts(tmp_path):
     prep = optimize.prepare(optimize.load_config(cfg), prompts=cat)
     assert list(prep["seeds"]) == ["prompt:block.choice"]
     assert list(prep["reach"]) == ["prompt:block.choice"]
+
+
+def test_config_verda_keys(tmp_path):
+    cfg = tmp_path / "run.json"
+    cfg.write_text(json.dumps({"name": "x", "omnis_ref": "develop",
+                               "components": ["instruction:leader"],
+                               "models": ["verda-ds", "premium"], "info_models": ["premium"]}))
+    c = optimize.load_config(cfg)
+    assert c["verdict_models"] == ["verda-ds"] and c["info_models"] == ["premium"]
+    assert c["merge"] is None
+
+
+def test_cmd_run_returns_its_verdict(tmp_path, monkeypatch):
+    """Ruling R3: arms.py reads a run's result in-process."""
+    import types
+
+    import gepa
+    from gepa_omnis import llm
+
+    monkeypatch.setattr(optimize, "HERE", tmp_path)
+    seeds = {"instruction:coder": "seed"}
+    monkeypatch.setattr(optimize, "prepare", lambda cfg: {
+        "src": tmp_path, "reach": {}, "agents": {"coder"}, "seeds": seeds,
+        "split": {"train": [], "val": [], "heldout": []}, "deny": set(), "keep": {}, "leaders": ["coder"],
+        "fake": []})
+    monkeypatch.setattr(llm, "from_omnis", lambda *a, **k: (lambda p: ""))
+    monkeypatch.setattr(optimize, "_workers", lambda *a, **k: [])
+
+    def fake_optimize(**kw):
+        kw["stop_callbacks"][0].ledger.add(1.5, "eval")
+        return types.SimpleNamespace(best_candidate={"instruction:coder": "better"}, val_aggregate_scores=[0.5])
+    monkeypatch.setattr(gepa, "optimize", fake_optimize)
+    base = {("coder", "verda-ds"): {"t": [True, False]}}
+    cand = {("coder", "verda-ds"): {"t": [True, True]}}
+    monkeypatch.setattr(optimize, "_heldout_phase", lambda *a: (base, cand))
+    monkeypatch.setattr(optimize.report, "patch", lambda *a: "")
+    monkeypatch.setattr(optimize.report, "write", lambda *a, **k: tmp_path / "r.md")
+    cfg = dict(optimize.DEFAULTS, name="r1", omnis_ref="develop", components=["instruction:coder"],
+               models=["verda-ds"], verdict_models=["verda-ds"])
+    res = optimize.cmd_run(cfg)
+    assert set(res) == {"adopt", "rows", "spent", "out"}
+    assert res["rows"][0]["model"] == "verda-ds" and res["rows"][0]["cand_mean"] == 1.0
+    assert res["spent"] == 1.5 and res["out"] == str(tmp_path / "out" / "r1")
+
+
+def test_heldout_stops_at_ceiling_between_tasks(tmp_path, monkeypatch):
+    """The held-out pass checks the ceiling before each task, not once per agent."""
+    from gepa_omnis.ledger import Ledger
+    from gepa_omnis.suites import Item
+
+    class W:
+        def start(self):
+            pass
+
+        def stop(self):
+            pass
+
+        def apply(self, cand):
+            pass
+
+        def run(self, item, repeat):
+            return [{"status": "done", "quality_gate": True, "total_cost_usd": 1.0}] * repeat
+
+    ran = []
+
+    def workers(*a, **k):
+        w = W()
+        orig = w.run
+        w.run = lambda item, repeat: (ran.append(item.task_id), orig(item, repeat))[1]
+        return [w]
+    monkeypatch.setattr(optimize, "_workers", workers)
+    its = [Item("coder", "h.json", f"h{i}", {"id": f"h{i}", "fake": {}}) for i in range(10)]
+    prep = {"split": {"heldout": its}, "agents": {"coder"}, "seeds": {"c": "s"}, "reach": {}}
+    cfg = dict(optimize.DEFAULTS, verdict_models=["verda-ds"], info_models=["premium"], workers=1,
+               repeat_heldout=2, ceiling_usd=5.0)
+    ledger = Ledger(tmp_path / "l.jsonl")
+    with pytest.raises(SystemExit) as e:
+        optimize._heldout_phase(cfg, prep, tmp_path, ledger, {"c": "b"})
+    assert "ceiling" in str(e.value)
+    assert len(ran) == 3 and ledger.spent() == pytest.approx(6.0)      # one task past $5, then stop

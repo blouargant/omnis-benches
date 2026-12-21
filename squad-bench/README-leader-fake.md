@@ -142,6 +142,26 @@ Rules for these files:
 - Not yet run against a model: expect a few gates to need adjusting after the
   first baseline (read the failing records before trusting a score).
 
+## Held-out scenarios (GEPA)
+
+Never shown to the optimizer; they decide whether a candidate is adopted.
+`gepa/test_suites.py::test_heldout_disjoint` pins that no held-out task shares
+an id or an 8-word phrase (prompts and scripted replies) with the train/val
+tasks of the same agent.
+
+| File | Leader | Tasks |
+|---|---|---|
+| `tasks-leader-fake-heldout-k8s.json` | `k8s_leader` | 10 (`kh-*`): clusters ops-lis-5, ml-osl-1, dmz-yul-3 |
+| `tasks-leader-fake-heldout-coding.json` | `coder` | 9 (`ch-*`): fictional libraries, the `meridian` repository in Scout's workspace, review of new files `ratio.go` / `pad.go` |
+
+One behaviour per task: delegation (with and without naming the sub-agent),
+fan-out, a dependent question asked in order, empty evidence, off-topic twice
+and "still working" (stop, say unverified), an HTTP error that never recovers,
+a low-confidence finding, a review with a blocker, a reviewer that is down (no
+review claimed), and a request that needs no sub-agent. Do not name a
+sub-agent as a "teammate" in a prompt: the leader then uses the cross-session
+`teammate_ask` tool instead of the sub-agent.
+
 ## Limits
 
 - A scripted source must be one the sub-agent could plausibly reach: asked about

@@ -2,6 +2,7 @@
 a scenario, grows too much, or is empty/unchanged/unfenced is refused and asked
 again; after three refusals the parent text is kept."""
 import json
+import re
 import time
 from pathlib import Path
 
@@ -33,8 +34,78 @@ Write an improved version of the text so the agent behaves better on tasks like 
 Provide the new text within ``` blocks."""
 
 
+RULE_TEMPLATE = """I provided an AI agent with the following text, part of its system instructions:
+```
+<curr_param>
+```
+
+Below are tasks the agent was given, what it did, and feedback on what went wrong:
+```
+<side_info>
+```
+
+Make exactly ONE change to the text, as one operation, and nothing else. Reply with the operation alone inside a ``` block, in one of these forms:
+ADD: <one new rule>
+NARROW: <an existing sentence, copied exactly> => <that sentence, narrowed or corrected>
+REMOVE: <an existing sentence, copied exactly>
+- A rule is one sentence that states its condition and the failure it guards against.
+- Find the general behaviour behind the failures; never mention names of hosts, services, files, people or values from the examples, nor their expected answers.
+- Do not remove a rule unless the feedback shows it is wrong."""
+
+RULE_GROWTH = 400
+
+
+def apply_rule_op(text, op):
+    """Apply one ADD / NARROW / REMOVE operation to `text`. NARROW and REMOVE
+    must name an existing unit (see guards.unit_spans) exactly, after whitespace
+    normalisation. Raises ValueError with a reason the model can act on."""
+    op = op.strip()
+    m = re.match(r"(ADD|NARROW|REMOVE):\s*(.*)\Z", op, re.S)
+    if not m or not m.group(2).strip():
+        raise ValueError("the operation must start with ADD:, NARROW: or REMOVE: followed by text")
+    kind, arg = m.group(1), m.group(2).strip()
+    if kind == "ADD":
+        if len(guards.units(arg)) != 1:
+            raise ValueError("ADD must be exactly one sentence")
+        body = text.rstrip("\n")
+        tail = text[len(body):]
+        return body + ("\n" if body else "") + arg + (tail or "")
+    old, new = arg, None
+    if kind == "NARROW":
+        if "=>" not in arg:
+            raise ValueError("NARROW needs '<old sentence> => <new sentence>'")
+        old, new = (s.strip() for s in arg.split("=>", 1))
+        if not new:
+            raise ValueError("NARROW has an empty new sentence")
+        new = guards._BLOCK.sub("", new, count=1).strip()
+        if len(guards.units(new)) != 1:
+            raise ValueError("NARROW's new text must be exactly one sentence")
+    old = guards._BLOCK.sub("", old, count=1)     # the list marker is not part of a sentence
+    target = guards.norm_space(old)
+    for a, b, g0, g1, whole in guards.unit_details(text):
+        if guards.norm_space(text[a:b]) != target:
+            continue
+        if new is not None:
+            return text[:a] + new + text[b:]
+        if whole:    # the item's only sentence: drop the whole item/line
+            end = g1
+            if end < len(text) and text[end:end + 1] == "\r":
+                end += 1
+            if text[end:end + 1] == "\n":
+                end += 1
+            start = text.rfind("\n", 0, g0) + 1
+            return text[:start] + text[end:]
+        end = b
+        while end < len(text) and text[end] in " \t\n":
+            end += 1
+        return text[:a] + text[end:]
+    raise ValueError(f"the sentence to {kind.lower()} is not in the current text "
+                     f"(it must be exactly one sentence): {old[:120]!r}")
+
+
 class GuardedProposer:
-    def __init__(self, reflection, keep_check, seeds, deny, keep, reach, log):
+    def __init__(self, reflection, keep_check, seeds, deny, keep, reach, log, mode="rewrite"):
+        self.mode = mode
         self.reflection, self.keep_check = reflection, keep_check
         self.seeds, self.deny, self.keep, self.reach = seeds, deny, keep, reach
         self.log = Path(log)
@@ -54,7 +125,14 @@ class GuardedProposer:
         hits = guards.leaks(text, self.deny)
         if hits:
             return "it names scenario details: " + ", ".join(hits[:10])
-        if guards.too_long(text, self.seeds[name]):
+        if self.mode == "rule":
+            limit = len(candidate[name]) + RULE_GROWTH
+            if len(text) > limit:
+                return f"it is too long ({len(text)} characters; the limit is {limit})"
+            many = guards.one_rule(candidate[name], text)
+            if many:
+                return many
+        elif guards.too_long(text, self.seeds[name]):
             return (f"it is too long ({len(text)} characters; the limit is "
                     f"{int(1.3 * len(self.seeds[name]))})")
         trial = dict(candidate, **{name: text})
@@ -74,7 +152,7 @@ class GuardedProposer:
             records = list(reflective_dataset.get(name, []))
             reason = None
             for attempt in range(1, ATTEMPTS + 1):
-                template = REFLECTION_TEMPLATE
+                template = RULE_TEMPLATE if self.mode == "rule" else REFLECTION_TEMPLATE
                 if reason:
                     template += f"\n\nYour previous proposal was refused because {reason}. Fix that."
                 prompt = InstructionProposalSignature.prompt_renderer({
@@ -82,10 +160,18 @@ class GuardedProposer:
                     "dataset_with_feedback": records, "prompt_template": template})
                 raw = self.reflection(prompt)
                 text = InstructionProposalSignature.output_extractor(raw)["new_instruction"]
-                # GEPA's extractor strips the text; keep the seed's final newline.
-                if self.seeds[name].endswith("\n") and text and not text.endswith("\n"):
+                reason = None
+                if self.mode == "rule":
+                    if "```" in raw:
+                        try:
+                            text = apply_rule_op(candidate[name], text)
+                        except ValueError as e:
+                            reason = str(e)
+                elif self.seeds[name].endswith("\n") and text and not text.endswith("\n"):
+                    # GEPA's extractor strips the text; keep the seed's final newline.
                     text += "\n"
-                reason = self._reject_reason(name, raw, text, candidate)
+                if reason is None:
+                    reason = self._reject_reason(name, raw, text, candidate)
                 self._note(component=name, attempt=attempt,
                            verdict="accepted" if reason is None else "rejected",
                            reason=reason, text=text)

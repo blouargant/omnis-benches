@@ -39,7 +39,8 @@ def _http(method, url, body=None, timeout=120):
 
 class Worker:
     def __init__(self, index, workdir, omnis_ref, leader_model, leaders, fake,
-                 omnis_src, bench_cmd=None, port_base=18900):
+                 omnis_src, bench_cmd=None, port_base=18900, merge=None):
+        self.merge = Path(merge) if merge else None
         self.index, self.workdir, self.omnis_ref = index, Path(workdir), omnis_ref
         self.leader_model, self.leaders, self.fake = leader_model, list(leaders), list(fake)
         self.omnis_src = Path(omnis_src)
@@ -65,10 +66,27 @@ class Worker:
                 sys.path.insert(0, str(SQUAD_BENCH))
             import fake_overlay
             fake_overlay.build_overlay(self.omnis_src, self.fake, self.fake_port, self.base,
-                                       self.leaders, self.leader_model)
+                                       self.leaders, self.leader_model, merge=self.merge)
             return
         self.base.mkdir(parents=True)
-        (self.base / "models.json").write_text(json.dumps({"override_model_enabled": False}))
+        models = {"override_model_enabled": False}
+        if self.merge:
+            if not self.merge.is_dir():
+                raise RuntimeError(f"{self.label}: merge: no directory {self.merge}")
+            if str(SQUAD_BENCH) not in sys.path:
+                sys.path.insert(0, str(SQUAD_BENCH))
+            import fake_overlay
+            for src in sorted(self.merge.rglob("*.json")):
+                dst = self.base / src.relative_to(self.merge)
+                extra = json.loads(src.read_text())
+                if dst.name == "models.json":
+                    extra = fake_overlay.deep_merge(models, extra)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_text(json.dumps(extra, indent=1))
+                if dst.name == "models.json":
+                    models = None
+        if models is not None:
+            (self.base / "models.json").write_text(json.dumps(models))
         for name in self.leaders:
             p = self.base / "registry" / "agents" / name / "agent.json"
             p.parent.mkdir(parents=True, exist_ok=True)

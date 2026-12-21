@@ -106,3 +106,11 @@ def test_records_are_appended_with_candidate_tag(tmp_path):
     ad.evaluate(items("a"), {"instruction:leader": "x"})
     row = json.loads(ad.records_path.read_text().splitlines()[0])
     assert row["gepa_candidate"] and row["gepa_task"] == "a"
+
+
+def test_verda_429_is_infra(tmp_path):
+    from gepa_omnis.score import InfraError
+    err = {"status": "error", "error": "HTTP 429 Too Many Requests"}
+    w = FakeWorker({"a": [[dict(err)], [dict(err)]]})
+    with pytest.raises(InfraError, match="infrastructure"):
+        adapter(tmp_path, [w]).evaluate(items("a"), {})

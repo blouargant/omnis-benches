@@ -4,8 +4,8 @@
             "heldout": ["tasks-leader-real.json", "tasks-leader-fake-direct.json"]},
  "k8s_leader": {"squad": "kubernetes", "fake": ["k8s_investigator", "k8s_editor", "k8s_cleaner"],
                 "train": ["tasks-leader-fake-train-k8s.json"], "val": ["tasks-leader-fake-k8s.json"],
-                "heldout": []},
+                "heldout": ["tasks-leader-fake-heldout-k8s.json"]},
  "coder": {"squad": "coding", "fake": ["code_scout", "code_docs", "reviewer", "refactorer", "agentmd_reviewer"],
            "train": ["tasks-leader-fake-train-coding.json"], "val": ["tasks-leader-fake-coding.json"],
-           "heldout": []}
+           "heldout": ["tasks-leader-fake-heldout-coding.json"]}
 }
