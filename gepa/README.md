@@ -71,7 +71,7 @@ Tests: `.venv/bin/python -m pytest gepa -q` (no network).
 
 ## Campaigns of arms (`arms.py`)
 
-`arms.py <campaign.json> [--only <arm>]` runs phase B of the Rayo study
+`arms.py <campaign.json> [--only <arm>] [--parallel N]` runs phase B of the Rayo study
 (`gepa/runs/campaign-rayo.json`): each arm adds feature keys to the target run
 configs and runs `optimize.cmd_run` `runs` times per target, in-process, into
 `gepa/out/<target>-<arm>-r<i>/` (a finished run's `result.json` is reused, so a
@@ -89,12 +89,13 @@ is not started when `run_estimate_usd` does not fit, and a started run's
 `--parallel N` runs the missing runs of an arm N at a time, each in its own
 process (`--unit <target>:<i>`, log in `gepa/out/<run>.arms.log`) on its own
 ports (`port_base` + slot × 200); keep N × `workers` within the provider's
-concurrency (Verda: 6, so `--parallel 2` with 3 workers). The arm is decided
-once all its runs have a result.
+concurrency (Verda: 6, so `--parallel 2` with 3 workers). Runs started
+together split what is left of the study budget (each ceiling ≤ remaining / N).
+The arm is decided once all its runs have a result.
 
 Result of the Rayo study (2026-12, `reports/gepa-rayo-phaseB-2026-12.md`): no
 feature beat vanilla at 2 runs per target; `+rule` was 21 % cheaper for the
-same gain, `+diagnose` lowered the gain.
+same gain, `+diagnose` gave the lowest gain (within noise).
 
 ## Other config keys and commands
 
@@ -104,11 +105,14 @@ same gain, `+diagnose` lowered the gain.
   every model not in `info_models`); `"info_models"` — models measured and
   reported only.
 - `"mode": "rule"` — the proposer makes one ADD / NARROW / REMOVE rule edit per
-  proposal instead of rewriting the text (length cap: parent + 400 chars).
+  proposal instead of rewriting the text (length cap: parent + 400 chars per
+  proposal, so the text can grow by that much at each accepted step).
 - `"diagnose": {"reviewer": {model spec}, "offline": false}` — before
   reflection, the first wrong step of each failed record is diagnosed on the
-  reflection model and confirmed by the reviewer; only confirmed causes reach
-  the proposer (ledger kinds `diagnose`, `review`; confirm rate in the report).
+  reflection model and checked by the reviewer (after a denylist guard); a
+  kept cause is appended to that record's feedback, every record still reaches
+  the proposer. At most `max_per_step` (6) diagnoses per reflection step
+  (ledger kinds `diagnose`, `review`; kept rate in the report).
 - `optimize.py headroom <run.json> [--k 5]` — runs the seed `k` times on each
   split and writes `reports/gepa-headroom-<name>-<date>.md` (mean, flipping
   tasks, whether the target has room to improve). Resumes per split.

@@ -49,7 +49,7 @@ def _load_targets(camp, base):
     return [optimize.load_config(_path(t, base)) for t in camp["targets"]]
 
 
-def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features, port_offset=0):
+def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features, port_offset=0, share=1):
     rname = f"{tcfg['name']}-{arm_name}-r{i}"
     out = OUT / rname
     res_path = out / "result.json"
@@ -57,7 +57,7 @@ def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features, p
         return json.loads(res_path.read_text(encoding="utf-8"))
     led = out / "ledger.jsonl"
     already = Ledger(led).spent() if led.exists() else 0.0
-    if already == 0.0 and not budget.allow(estimate):
+    if already == 0.0 and not budget.allow(estimate * share):
         raise SystemExit(f"study budget: ${budget.remaining():.2f} left of ${budget.total:.0f}, a run is "
                          f"estimated at ${estimate:.2f}: not starting {rname}")
     if already > 0.0 and budget.remaining() <= 0:
@@ -65,7 +65,7 @@ def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features, p
     cfg = dict(tcfg, **feats)
     cfg["name"] = rname
     cfg["port_base"] = int(tcfg.get("port_base", 18900)) + port_offset
-    cfg["ceiling_usd"] = C.run_ceiling(tcfg["ceiling_usd"], budget, already)
+    cfg["ceiling_usd"] = C.run_ceiling(tcfg["ceiling_usd"], budget, already, share)
     print(f"arms: {rname} (ceiling ${cfg['ceiling_usd']:.2f}, features {sorted(feats)})", file=sys.stderr)
     res = run_fn(cfg)
     out.mkdir(parents=True, exist_ok=True)
@@ -75,13 +75,14 @@ def _run_one(tcfg, arm_name, i, feats, budget, estimate, run_fn, arm_features, p
     return stored
 
 
-def _launch(campaign_path, arm, unit, slot):
+def _launch(campaign_path, arm, unit, slot, share):
     """Run one unit in a child process; its log goes next to the run's output."""
     tname, i = unit
     log = OUT / f"{tname}-{arm}-r{i}.arms.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()), str(campaign_path), "--only", arm,
-           "--unit", f"{tname}:{i}", "--port-offset", str(slot * PORT_STEP)]
+           "--unit", f"{tname}:{i}", "--port-offset", str(slot * PORT_STEP),
+           "--budget-share", str(share)]
     with log.open("a") as f:
         return subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT).returncode
 
@@ -108,7 +109,7 @@ def _run_parallel(missing, parallel, launch):
 
 
 def run_campaign(camp, run_fn, only=None, base=HERE.parent, unit=None, port_offset=0,
-                 parallel=1, launch=None):
+                 parallel=1, launch=None, share=1):
     arms = camp["arms"]
     names = [a["name"] for a in arms]
     if only is not None and only not in names:
@@ -132,13 +133,17 @@ def run_campaign(camp, run_fn, only=None, base=HERE.parent, unit=None, port_offs
             if tcfg is None:
                 raise SystemExit(f"--unit {unit[0]}: no such target")
             _run_one(tcfg, name, unit[1], feats, budget, estimate, run_fn,
-                     arm.get("features") or {}, port_offset)
+                     arm.get("features") or {}, port_offset, share)
             return {"summaries": summaries, "decisions": decisions, "spent": budget.spent()}
         if execute and parallel > 1:
             missing = [(t["name"], i) for t in targets for i in range(1, runs + 1)
                        if not (OUT / f"{t['name']}-{name}-r{i}" / "result.json").exists()]
             if missing:
-                _run_parallel(missing, parallel, lambda u, s, n=name: launch(n, u, s))
+                n_share = min(parallel, len(missing))
+                if not budget.allow(estimate * n_share):
+                    raise SystemExit(f"study budget: ${budget.remaining():.2f} left of ${budget.total:.0f}, "
+                                     f"{n_share} runs at ${estimate:.2f}: not starting arm {name}")
+                _run_parallel(missing, parallel, lambda u, s, n=name, k=n_share: launch(n, u, s, k))
         by_target = {}
         for tcfg in targets:
             results = []
@@ -168,6 +173,7 @@ def main():
     ap.add_argument("--parallel", type=int, default=1, help="runs of an arm at a time (own processes)")
     ap.add_argument("--unit", help=argparse.SUPPRESS)          # <target>:<i>, used by --parallel
     ap.add_argument("--port-offset", type=int, default=0, help=argparse.SUPPRESS)
+    ap.add_argument("--budget-share", type=int, default=1, help=argparse.SUPPRESS)
     a = ap.parse_args()
     import optimize
     camp = json.loads(Path(a.campaign).read_text(encoding="utf-8"))
@@ -178,8 +184,8 @@ def main():
         t, _, i = a.unit.rpartition(":")
         unit = (t, int(i))
     res = run_campaign(camp, optimize.cmd_run, only=a.only, unit=unit, port_offset=a.port_offset,
-                       parallel=a.parallel,
-                       launch=lambda arm, u, s: _launch(a.campaign, arm, u, s))
+                       parallel=a.parallel, share=a.budget_share,
+                       launch=lambda arm, u, s, k: _launch(a.campaign, arm, u, s, k))
     print(json.dumps({"decisions": res["decisions"], "spent": round(res["spent"], 2)}, indent=1))
 
 

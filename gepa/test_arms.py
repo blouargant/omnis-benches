@@ -162,9 +162,10 @@ def test_parallel_runs_missing_units_on_distinct_slots_then_decides(tmp_path, mo
     child = FakeRun(tmp_path / "out", {"vanilla": 0, "+flips": 10})
     seen = []
 
-    def launch(arm, unit, slot):
+    def launch(arm, unit, slot, share):
         seen.append((arm, unit, slot))
-        arms.run_campaign(camp, child, only=arm, unit=unit, port_offset=slot * arms.PORT_STEP)
+        arms.run_campaign(camp, child, only=arm, unit=unit, port_offset=slot * arms.PORT_STEP,
+                          share=share)
         return 0
     res = arms.run_campaign(camp, FakeRun(tmp_path / "out", {}), only="+flips", parallel=2,
                             launch=launch)
@@ -180,4 +181,22 @@ def test_parallel_reports_failed_units(tmp_path, monkeypatch):
     camp = json.loads(_campaign(tmp_path, [t1], ARMS[:1]).read_text())
     with pytest.raises(SystemExit, match="rayo-a:1"):
         arms.run_campaign(camp, FakeRun(tmp_path / "out", {}), only="vanilla", parallel=2,
-                          launch=lambda arm, u, s: 1)
+                          launch=lambda arm, u, s, k: 1)
+
+
+def test_parallel_units_split_the_remaining_budget(tmp_path, monkeypatch):
+    monkeypatch.setattr(arms, "OUT", tmp_path / "out")
+    t1 = _target(tmp_path, "rayo-a", ceiling=25)
+    camp = json.loads(_campaign(tmp_path, [t1], ARMS[:1], budget=30).read_text())
+    fake = FakeRun(tmp_path / "out", {"vanilla": 0})
+    arms.run_campaign(camp, fake, only="vanilla", unit=("rayo-a", 1), share=2)
+    assert fake.cfgs[0]["ceiling_usd"] == 15
+
+
+def test_parallel_refused_when_budget_cannot_cover_all_slots(tmp_path, monkeypatch):
+    monkeypatch.setattr(arms, "OUT", tmp_path / "out")
+    t1 = _target(tmp_path, "rayo-a")
+    camp = json.loads(_campaign(tmp_path, [t1], ARMS[:1], budget=8).read_text())
+    with pytest.raises(SystemExit, match="2 runs"):
+        arms.run_campaign(camp, FakeRun(tmp_path / "out", {}), only="vanilla", parallel=2,
+                          launch=lambda arm, u, s, k: 0)

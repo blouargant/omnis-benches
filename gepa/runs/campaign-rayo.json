@@ -1,13 +1,53 @@
 {
- "_comment": "Phase B of the Rayo study (arms.py). Feature keys of the later arms are the plan's; Tasks 5-9 may refine their values before their arm runs.",
- "targets": ["gepa/runs/rayo-k8s.json", "gepa/runs/rayo-coding.json"],
+ "_comment": "Phase B of the Rayo study (arms.py). +replay was not implemented (see the report's feasibility section) and is not an arm.",
+ "targets": [
+  "gepa/runs/rayo-k8s.json",
+  "gepa/runs/rayo-coding.json"
+ ],
  "arms": [
-  {"name": "vanilla", "features": {}},
-  {"name": "+flips", "features": {"target_flips": true, "flip_k": 5}},
-  {"name": "+synth", "features": {"synth": {"n": 12, "k": 5}}},
-  {"name": "+rule", "features": {"mode": "rule"}},
-  {"name": "+diagnose", "features": {"diagnose": {"reviewer": {"model": "kimi-k3-1-pro", "base_url": "https://inference.verda.com/v1", "key_env": "VERDA_KEY", "prices": [1.9, 9.5]}, "offline": false}}},
-  {"name": "+replay", "features": {"replay": true}}
+  {
+   "name": "vanilla",
+   "features": {}
+  },
+  {
+   "name": "+flips",
+   "features": {
+    "target_flips": true,
+    "flip_k": 5
+   }
+  },
+  {
+   "name": "+synth",
+   "features": {
+    "synth": {
+     "n": 12,
+     "k": 5
+    }
+   }
+  },
+  {
+   "name": "+rule",
+   "features": {
+    "mode": "rule"
+   }
+  },
+  {
+   "name": "+diagnose",
+   "features": {
+    "diagnose": {
+     "reviewer": {
+      "model": "kimi-k3-1-pro",
+      "base_url": "https://inference.verda.com/v1",
+      "key_env": "VERDA_KEY",
+      "prices": [
+       1.9,
+       9.5
+      ]
+     },
+     "offline": false
+    }
+   }
+  }
  ],
  "runs": 2,
  "budget_usd": 150,

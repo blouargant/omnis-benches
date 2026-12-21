@@ -209,14 +209,24 @@ What this says:
   the narrowest spread (+8 … +22, every run positive), 21 % cheaper per run
   (fewer reflection calls: 67 vs 93). But its candidates barely help `premium`
   (+2.9): narrow rules tuned on the weak model transfer less.
-- **`+diagnose` does harm.** The Kimi reviewer confirmed only 21 % of the
-  first-wrong-step causes (21 of 101, 14–29 % per run); feeding the proposer
-  fewer, filtered failures gave the lowest gains. The cost of the diagnosis
-  itself was small ($3.31 over 4 runs).
+- **`+diagnose` gave the lowest gain** (+7.8 vs +15.0), but its deltas
+  against vanilla (k8s −1, coding −13.4) are inside the noise stated above,
+  so "no gain" is what the data supports, not "harm". Mechanism: every failed
+  record still reaches the proposer; a diagnosed cause is appended to its
+  feedback only when kept. 21 of 101 diagnosed causes were kept (14–29 % per
+  run); the 80 others were rejected either by the Kimi reviewer or, before it,
+  by the denylist guard (the count does not separate the two). The diagnosis
+  cost $3.31 over 4 runs.
 - **`+synth`** has the widest spread (one run +34, one −2.2) and the best
   premium transfer (+10.7); more data would be needed to tell it from noise.
 - **`+replay`** was not run (nothing to replay on these targets; see the
   feasibility section above).
+
+Caveats: two held-out tasks were revised after their seed scores were seen
+(Task 4), which does not leak into GEPA's search but is a choice made with the
+held-out set in view. Arms were run two at a time; before the budget fix of the
+final review, parallel runs each sized their ceiling on the whole remaining
+budget (not breached: $99 of $150).
 
 Frozen feature set for phase A: **none** (the vanilla tool). Phase A would
 then measure whether the vanilla GEPA tool generalises to adherence-bench and

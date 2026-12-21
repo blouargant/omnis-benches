@@ -53,10 +53,12 @@ class Budget:
         return self.spent() + float(estimate) <= self.total
 
 
-def run_ceiling(config_ceiling, budget, already=0.0):
+def run_ceiling(config_ceiling, budget, already=0.0, share=1):
     """The run's own ceiling: never past the study budget. `already` is what this
-    run's ledger holds (a resumed run): it is part of the run's ceiling."""
-    return min(float(config_ceiling), budget.remaining() + float(already))
+    run's ledger holds (a resumed run): it is part of the run's ceiling. With
+    `share` runs started together (arms.py --parallel), each gets 1/share of
+    what is left, so together they cannot pass the budget."""
+    return min(float(config_ceiling), budget.remaining() / max(1, int(share)) + float(already))
 
 
 def gain_points(rows, model):
