@@ -86,3 +86,29 @@ Budget: every ledger under `gepa/out/rayo-*` counts against `budget_usd`; a run
 is not started when `run_estimate_usd` does not fit, and a started run's
 `ceiling_usd` is the smaller of its config's and what is left.
 `--only <arm>` runs one arm; earlier arms must already have their results.
+`--parallel N` runs the missing runs of an arm N at a time, each in its own
+process (`--unit <target>:<i>`, log in `gepa/out/<run>.arms.log`) on its own
+ports (`port_base` + slot × 200); keep N × `workers` within the provider's
+concurrency (Verda: 6, so `--parallel 2` with 3 workers). The arm is decided
+once all its runs have a result.
+
+Result of the Rayo study (2026-12, `reports/gepa-rayo-phaseB-2026-12.md`): no
+feature beat vanilla at 2 runs per target; `+rule` was 21 % cheaper for the
+same gain, `+diagnose` lowered the gain.
+
+## Other config keys and commands
+
+- `"merge": "overlays/verda"` — a config dir laid under each worker's overlay
+  (here: the Verda provider + `verda-ds` model).
+- `"verdict_models"` — the models whose held-out rows decide adoption (default:
+  every model not in `info_models`); `"info_models"` — models measured and
+  reported only.
+- `"mode": "rule"` — the proposer makes one ADD / NARROW / REMOVE rule edit per
+  proposal instead of rewriting the text (length cap: parent + 400 chars).
+- `"diagnose": {"reviewer": {model spec}, "offline": false}` — before
+  reflection, the first wrong step of each failed record is diagnosed on the
+  reflection model and confirmed by the reviewer; only confirmed causes reach
+  the proposer (ledger kinds `diagnose`, `review`; confirm rate in the report).
+- `optimize.py headroom <run.json> [--k 5]` — runs the seed `k` times on each
+  split and writes `reports/gepa-headroom-<name>-<date>.md` (mean, flipping
+  tasks, whether the target has room to improve). Resumes per split.

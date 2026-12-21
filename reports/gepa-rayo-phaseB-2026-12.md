@@ -128,3 +128,98 @@ unrecorded tool+args, and count it in the record as `replay_misses`) rather
 than fall through to the live server; a run with misses is excluded from the
 arm comparison or flagged. Mutating tools need recorded state transitions
 (a second identical call can differ), so replay fits read-only tools best.
+
+<!-- arm:vanilla -->
+### Arm `vanilla`
+
+Compared with: (none, baseline). Decision: **baseline**.
+
+| target | runs | adopt | gain (points, runs) | cost / run |
+|---|---|---|---|---|
+| rayo-k8s | 2 | 1 | +9.0 (+2.0, +16.0) | $5.21 |
+| rayo-coding | 2 | 2 | +21.1 (+24.4, +17.8) | $4.44 |
+<!-- /arm:vanilla -->
+
+<!-- arm:+flips -->
+### Arm `+flips`
+
+Compared with: vanilla. Decision: **undecided**.
+
+| target | runs | adopt | gain (points, runs) | cost / run |
+|---|---|---|---|---|
+| rayo-k8s | 2 | 2 | +20.0 (+16.0, +24.0) | $5.54 |
+| rayo-coding | 2 | 1 | +10.0 (+17.8, +2.2) | $4.84 |
+<!-- /arm:+flips -->
+
+<!-- arm:+synth -->
+### Arm `+synth`
+
+Compared with: vanilla. Decision: **undecided**.
+
+| target | runs | adopt | gain (points, runs) | cost / run |
+|---|---|---|---|---|
+| rayo-k8s | 2 | 1 | +20.0 (+6.0, +34.0) | $5.52 |
+| rayo-coding | 2 | 1 | +7.8 (+17.7, -2.2) | $4.74 |
+<!-- /arm:+synth -->
+
+<!-- arm:+rule -->
+### Arm `+rule`
+
+Compared with: vanilla. Decision: **undecided**.
+
+| target | runs | adopt | gain (points, runs) | cost / run |
+|---|---|---|---|---|
+| rayo-k8s | 2 | 1 | +11.0 (+14.0, +8.0) | $4.24 |
+| rayo-coding | 2 | 1 | +15.6 (+22.2, +8.9) | $3.36 |
+<!-- /arm:+rule -->
+
+<!-- arm:+diagnose -->
+### Arm `+diagnose`
+
+Compared with: vanilla. Decision: **dropped**.
+
+| target | runs | adopt | gain (points, runs) | cost / run |
+|---|---|---|---|---|
+| rayo-k8s | 2 | 1 | +8.0 (+4.0, +12.0) | $5.89 |
+| rayo-coding | 2 | 1 | +7.7 (+6.6, +8.8) | $5.53 |
+<!-- /arm:+diagnose -->
+
+## Conclusion (2026-12-21)
+
+All arms ran 2 runs per target, two runs at a time (`arms.py --parallel 2`).
+Spend: **$99.38 of $150**. Gains are held-out points on `verda-ds` (the
+verdict model); `premium` is information only.
+
+| arm | mean gain, 4 runs | range | premium (info) | adopted | cost / run | decision |
+|---|---|---|---|---|---|---|
+| vanilla | +15.0 | +2.0 … +24.4 | +6.3 | 3/4 | $4.82 | baseline |
+| +flips | +15.0 | +2.2 … +24.0 | +5.8 | 3/4 | $5.19 | undecided (k8s +11 vs vanilla, coding −11) |
+| +synth | +13.9 | −2.2 … +34.0 | +10.7 | 2/4 | $5.13 | undecided (k8s +11, coding −13) |
+| +rule | +13.3 | +8.0 … +22.2 | +2.9 | 2/4 | $3.80 | undecided (k8s +2, coding −5.5) |
+| +diagnose | +7.8 | +4.0 … +12.0 | +1.5 | 2/4 | $5.71 | dropped (k8s −1, coding −13) |
+
+What this says:
+
+- **No Rayo feature beats the vanilla tool.** Pooled over both targets every
+  arm is at or below vanilla. The per-target differences that make three arms
+  "undecided" flip sign between k8s and coding, and the spread between two runs
+  of the same arm (up to 28 points, `+synth` on k8s) is larger than any arm's
+  effect. At 2 runs per target nothing smaller than ~15 points is resolvable.
+- **`+rule` is the only one with a practical upside**: same order of gain,
+  the narrowest spread (+8 … +22, every run positive), 21 % cheaper per run
+  (fewer reflection calls: 67 vs 93). But its candidates barely help `premium`
+  (+2.9): narrow rules tuned on the weak model transfer less.
+- **`+diagnose` does harm.** The Kimi reviewer confirmed only 21 % of the
+  first-wrong-step causes (21 of 101, 14–29 % per run); feeding the proposer
+  fewer, filtered failures gave the lowest gains. The cost of the diagnosis
+  itself was small ($3.31 over 4 runs).
+- **`+synth`** has the widest spread (one run +34, one −2.2) and the best
+  premium transfer (+10.7); more data would be needed to tell it from noise.
+- **`+replay`** was not run (nothing to replay on these targets; see the
+  feasibility section above).
+
+Frozen feature set for phase A: **none** (the vanilla tool). Phase A would
+then measure whether the vanilla GEPA tool generalises to adherence-bench and
+TB4, not Rayo's features; the Rayo question on our suites is answered as
+"no measurable gain at this sample size". Spending phase A on more runs of
+`+rule` (and `+synth`) would be the alternative.
