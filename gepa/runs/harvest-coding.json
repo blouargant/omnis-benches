@@ -1,0 +1,14 @@
+{
+ "name": "harvest-coding",
+ "omnis_ref": "7a5519522dcd",
+ "components": ["instruction:coder"],
+ "models": ["verda-ds", "premium"],
+ "merge": "overlays/verda",
+ "candidate": {"instruction:coder": "harvest/coder.md"},
+ "targets": ["ch-offtopic","ch-fanout","ch-empty"],
+ "rounds": {"verda-ds": 8, "premium": 4},
+ "repeat_heldout": 5,
+ "workers": 3,
+ "port_base": 19100,
+ "ceiling_usd": 20
+}

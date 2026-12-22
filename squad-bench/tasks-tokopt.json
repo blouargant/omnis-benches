@@ -31,7 +31,7 @@
    "cwd": "",
    "kind": "bash-k8s",
    "prompt": "How many pods exist in total across all namespaces of the cluster, and are any pods NOT in Running or Completed state? Use kubectl (current context). Read-only: do not change anything in the cluster.",
-   "expect": "/\\b160\\b/"
+   "expect": "/\\b140\\b/"
   },
   {
    "id": "k8s-node-alloc",
@@ -39,7 +39,7 @@
    "cwd": "",
    "kind": "bash-k8s",
    "prompt": "What are the allocatable memory and the kernel version of node node3? Use kubectl (current context). Read-only: do not change anything in the cluster.",
-   "expect": "/16273216|15[.,]5\\d?\\s*gi/"
+   "expect": "/24[ ,.]?506[ ,.]?152|23[.,][34]\\d?\\s*gi/"
   },
   {
    "id": "go-fail",

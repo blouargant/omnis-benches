@@ -1,0 +1,13 @@
+{
+ "name": "harvest-k8s",
+ "omnis_ref": "7a5519522dcd",
+ "components": ["instruction:k8s_leader"],
+ "models": ["verda-ds", "premium"],
+ "merge": "overlays/verda",
+ "candidate": {"instruction:k8s_leader": "harvest/k8s_leader.md"},
+ "targets": ["kh-http-dead","kh-offtopic","kh-still-working","kh-fanout"],
+ "rounds": {"verda-ds": 8, "premium": 4},
+ "repeat_heldout": 5,
+ "workers": 3,
+ "ceiling_usd": 20
+}

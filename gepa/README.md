@@ -97,6 +97,15 @@ Result of the Rayo study (2026-12, `reports/gepa-rayo-phaseB-2026-12.md`): no
 feature beat vanilla at 2 runs per target; `+rule` was 21 % cheaper for the
 same gain, `+diagnose` gave the lowest gain (within noise).
 
+## Measuring a hand-written text (`compare.py`)
+
+`compare.py <run.json> --dry-run`, then `--model <ref>`: the shipped text against
+one written by hand (`candidate` in the config, files in `gepa/harvest/`) on the
+held-out tasks, no search. Rounds alternate the order of the two texts and are
+kept in `gepa/out/<name>/round-*.json`, so a stopped run resumes. Report:
+`reports/<name>-<model>-<date>.md`. First use:
+`docs/superpowers/plans/2026-12-22-harvest-convergent-rules.md`.
+
 ## Other config keys and commands
 
 - `"merge": "overlays/verda"` — a config dir laid under each worker's overlay

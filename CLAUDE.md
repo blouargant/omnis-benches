@@ -192,6 +192,8 @@ tools — keep them in sync if you change the protocol handling.
   result (2026-12): no feature (flips, synth, rule, diagnose) beat vanilla GEPA
   at 2 runs per target — two runs of one arm differ by up to 28 points, so
   re-run before believing a difference under ~15.
+- `gepa/compare.py <run.json> --dry-run | --model <ref>`: a hand-written text against the shipped
+  one on the held-out tasks (candidates in `gepa/harvest/`); see `gepa/README.md`.
 - omnis is built from a pinned git ref with `git archive` (the omnis checkout is
   never modified) and configured ONLY through `OMNIS_SYSTEM_CONFIG_DIR` (never
   `OMNIS_CONFIG_PATH`). Tokens/cost come from omnis's own `-d` event log.
